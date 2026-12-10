@@ -108,7 +108,7 @@ not every future vulnerability. Playwright's Chrome-channel support is documente
 [upstream](https://playwright.dev/docs/browsers#google-chrome--microsoft-edge).
 
 The Linux x86_64 Run assets job uses `scripts/install-ci-chrome.sh` to install
-Chromium from the locked Playwright 1.65.0 graph into a fresh runner-temporary
+Chromium from the locked Playwright graph into a fresh runner-temporary
 cache, then exports its full browser as `CHROMIUM_PATH` for both Node and Python
 renderers. This retires the separate Chrome-for-Testing archive pin. The installer
 is intended for disposable CI; local machines use their installed Chrome.
