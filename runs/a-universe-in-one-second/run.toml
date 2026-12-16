@@ -1,0 +1,39 @@
+schema = 1
+slug = "a-universe-in-one-second"
+title = "A Universe in One Second"
+summary = "A tick escapes a mechanical watch, wakes a ruby one atom at a time and races through the rings of a gas giant in a 90-second film with an original score."
+date = 2026-12-14
+kind = "long-horizon"
+medium = ["film", "animation", "music", "blender", "python", "c++"]
+hero = "preview/hero.webp"
+entry = "src/build.sh"
+curator_note = "delightful."
+
+[agent]
+model = "GPT-6"
+model_id = "unrecorded"
+harness = "Codex (ChatGPT cloud workspace)"
+
+[run]
+brief = "brief.md"
+human_turns = 9
+log = "process/PROGRESS.md"
+snapshots = "process/snapshots"
+
+[build]
+requirements = "requirements.txt"
+command = "bash src/build.sh"
+verify = "bash src/check.sh"
+timeout_minutes = 360
+
+[[assets]]
+file = "Universe-v04.mp4"
+description = "The Loose Tick, 90 s, 1920 × 804 at 24 fps, H.264 with stereo AAC"
+
+[[assets]]
+file = "Loose-Tick.mp4"
+description = "Smaller viewing copy, 1280 × 536 with the same AAC track"
+
+[[assets]]
+file = "Flight.wav"
+description = "Original stereo score and effects, 48 kHz, 16-bit PCM"

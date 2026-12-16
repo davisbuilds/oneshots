@@ -1,0 +1,51 @@
+{
+  "file": "Universe-v04.mp4",
+  "sha256": "5ae562dc43024818648c9f7c2e07cda3b018722e306737db9b2ea80e77831894",
+  "atoms": [
+    "ftyp",
+    "moov",
+    "free",
+    "mdat"
+  ],
+  "audio": {
+    "mix_sha256": "2afac7dfe6421879d2fcd2abab7bdafbf2e883f0fd1cc3512c00729a756acfa7",
+    "frame_channel_checks_above_minus_60dB": 3747,
+    "worst_level_difference_dB": 0.18466001749038696,
+    "samples_per_channel": 4320000,
+    "peak_decoded": 0.6706231236457825,
+    "silent_title_and_tail": true
+  },
+  "picture": {
+    "full_raster": [
+      1920,
+      804
+    ],
+    "unique_moving_luma_planes": 2088,
+    "non_adjacent_or_adjacent_repeats": [],
+    "bright_frame_indices": [],
+    "black_indices": [
+      2088,
+      2089,
+      2090,
+      2091,
+      2092,
+      2093,
+      2094,
+      2095,
+      2148,
+      2149,
+      2150,
+      2151,
+      2152,
+      2153,
+      2154,
+      2155,
+      2156,
+      2157,
+      2158,
+      2159
+    ],
+    "centred_card_frames": 52,
+    "dimmest_moving_frame_peak": 51
+  }
+}
