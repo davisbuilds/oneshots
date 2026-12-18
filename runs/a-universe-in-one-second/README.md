@@ -49,6 +49,6 @@ The build creates a fresh directory under `output/` for the Blender files, evalu
 
 ## Process notes and limitations
 
-The watch was built in Blender from an empty scene. Its clearances are stylized. The stellar and atomic sequences use artistic timing. Blender's shot markers preserve the earlier layout. The final framing, materials and optics live in the renderer. The screen credit reads “made by GPT-6.3 Astra”. The curator confirmed that model for the manifest; its exact identifier is unrecorded.
+The watch was built in Blender from an empty scene. Its clearances are stylized. The stellar and atomic sequences use artistic timing. Blender's shot markers preserve the earlier layout. The final framing, materials and optics live in the renderer. The screen credit reads “made by GPT-6.3 Astra”. The curator confirmed that model for the manifest.
 
 The production run took place over several sessions. Exact active time was unrecorded. This import consolidates the production passes, keeps the generated tracer and crystal renderer as ordinary editable source, and skips obsolete intermediate cuts. The full render has not been repeated from a clean checkout. Compiler, CPU, font and codec differences can affect hashes. The recorded checksums identify the delivered files.
