@@ -1,0 +1,139 @@
+{
+  "metric": "576 x 242 RGB mean absolute change on adjacent decoded frames. Ratio to the median of five neighbouring pairs on either side.",
+  "data": {
+    "Universe-v03": {
+      "61": {
+        "change": 71.5618,
+        "median_nearby": 3.1685,
+        "ratio": 22.585
+      },
+      "108": {
+        "change": 53.0567,
+        "median_nearby": 15.919649999999999,
+        "ratio": 3.333
+      },
+      "144": {
+        "change": 66.2209,
+        "median_nearby": 20.68795,
+        "ratio": 3.201
+      },
+      "210": {
+        "change": 69.1682,
+        "median_nearby": 5.956950000000001,
+        "ratio": 11.611
+      },
+      "288": {
+        "change": 64.449,
+        "median_nearby": 6.089449999999999,
+        "ratio": 10.584
+      },
+      "360": {
+        "change": 71.8234,
+        "median_nearby": 10.2234,
+        "ratio": 7.025
+      },
+      "432": {
+        "change": 4.8001,
+        "median_nearby": 5.03455,
+        "ratio": 0.953
+      },
+      "576": {
+        "change": 3.9336,
+        "median_nearby": 3.9294000000000002,
+        "ratio": 1.001
+      },
+      "720": {
+        "change": 4.6236,
+        "median_nearby": 4.5563,
+        "ratio": 1.015
+      },
+      "960": {
+        "change": 0.0148,
+        "median_nearby": 1.2365,
+        "ratio": 0.012
+      },
+      "1272": {
+        "change": 0.1985,
+        "median_nearby": 0.1456,
+        "ratio": 1.362
+      },
+      "1584": {
+        "change": 0.4461,
+        "median_nearby": 0.45494999999999997,
+        "ratio": 0.98
+      },
+      "1920": {
+        "change": 1.7609,
+        "median_nearby": 1.741,
+        "ratio": 1.011
+      }
+    },
+    "Universe-v04": {
+      "61": {
+        "change": 32.5221,
+        "median_nearby": 32.481,
+        "ratio": 1.001
+      },
+      "108": {
+        "change": 24.3731,
+        "median_nearby": 24.09045,
+        "ratio": 1.012
+      },
+      "144": {
+        "change": 15.2132,
+        "median_nearby": 14.705400000000001,
+        "ratio": 1.035
+      },
+      "210": {
+        "change": 18.5999,
+        "median_nearby": 18.4944,
+        "ratio": 1.006
+      },
+      "288": {
+        "change": 20.493,
+        "median_nearby": 22.13345,
+        "ratio": 0.926
+      },
+      "360": {
+        "change": 34.5438,
+        "median_nearby": 32.86285,
+        "ratio": 1.051
+      },
+      "432": {
+        "change": 5.0612,
+        "median_nearby": 5.02135,
+        "ratio": 1.008
+      },
+      "576": {
+        "change": 6.5495,
+        "median_nearby": 6.4382,
+        "ratio": 1.017
+      },
+      "720": {
+        "change": 15.067,
+        "median_nearby": 15.447799999999999,
+        "ratio": 0.975
+      },
+      "960": {
+        "change": 5.1336,
+        "median_nearby": 5.64105,
+        "ratio": 0.91
+      },
+      "1272": {
+        "change": 0.5752,
+        "median_nearby": 0.1903,
+        "ratio": 3.021
+      },
+      "1584": {
+        "change": 0.4934,
+        "median_nearby": 0.4604,
+        "ratio": 1.071
+      },
+      "1920": {
+        "change": 1.8726,
+        "median_nearby": 1.7579500000000001,
+        "ratio": 1.065
+      }
+    }
+  }
+}
