@@ -11,7 +11,7 @@ curator_note = "delightful."
 
 [agent]
 model = "GPT-6.3 Astra"
-model_id = "unrecorded"
+model_id = "gpt-6.3-astra"
 harness = "Codex (ChatGPT cloud workspace)"
 
 [run]
