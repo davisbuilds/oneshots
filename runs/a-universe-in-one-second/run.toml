@@ -10,7 +10,7 @@ entry = "src/build.sh"
 curator_note = "delightful."
 
 [agent]
-model = "GPT-6"
+model = "GPT-6.3 Astra"
 model_id = "unrecorded"
 harness = "Codex (ChatGPT cloud workspace)"
 
