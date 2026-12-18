@@ -33,7 +33,7 @@ The [first five parts](src/music/one.py) carry the watch, air, bass and long cho
 
 ## Watch or rebuild
 
-The three release files are the master **Universe-v04.mp4**, a smaller **Loose-Tick.mp4** and the stereo print **Flight.wav**. For this CPU-heavy run use a manual release named `run-a-universe-in-one-second`. The assets come from the final production encode and mix. Upload those three originals and [SHA256SUMS](process/SHA256SUMS) together. This source import leaves release publication pending. After publication, run `python3 scripts/fetch_assets.py a-universe-in-one-second` from the repository root. Keep the originals until the downloaded hashes match.
+The three release files are the master **Universe-v04.mp4**, a smaller **Loose-Tick.mp4** and the stereo print **Flight.wav**. They are published by hand in the [`run-a-universe-in-one-second` release](https://github.com/davisbuilds/oneshots/releases/tag/run-a-universe-in-one-second), because the build is too CPU-heavy for the Run assets workflow. They are the original production encode and mix, and match [SHA256SUMS](process/SHA256SUMS). Run `python3 scripts/fetch_assets.py a-universe-in-one-second` from the repository root to download and check them.
 
 For a clean build use Linux x86-64 with Python 3.12, Blender 4.3.2, Bash, GCC with C++17 and OpenMP, Embree 4 headers and libembree4.so.4, util-linux, FFmpeg and ffprobe with libx264, AAC and zscale. The font paths assume Debian's fonts-urw-base35 and fonts-open-sans. Use a local disk with at least 35 GB free. Budget several hours on four CPU cores. The manifest timeout is a planning allowance.
 
@@ -49,6 +49,6 @@ The build creates a fresh directory under `output/` for the Blender files, evalu
 
 ## Process notes and limitations
 
-The watch was built in Blender from an empty scene. Its clearances are stylized. The stellar and atomic sequences use artistic timing. Blender's shot markers preserve the earlier layout. The final framing, materials and optics live in the renderer. The screen credit “made by GPT-6.3 Astra” follows the requested wording. The manifest records the available model information separately.
+The watch was built in Blender from an empty scene. Its clearances are stylized. The stellar and atomic sequences use artistic timing. Blender's shot markers preserve the earlier layout. The final framing, materials and optics live in the renderer. The screen credit reads “made by GPT-6.3 Astra”. The curator confirmed that model for the manifest; its exact identifier is unrecorded.
 
 The production run took place over several sessions. Exact active time was unrecorded. This import consolidates the production passes, keeps the generated tracer and crystal renderer as ordinary editable source, and skips obsolete intermediate cuts. The full render has not been repeated from a clean checkout. Compiler, CPU, font and codec differences can affect hashes. The recorded checksums identify the delivered files.
