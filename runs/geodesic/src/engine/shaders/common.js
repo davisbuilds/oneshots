@@ -93,14 +93,16 @@ float numeralD(vec2 q, int k) {
   if (k == 13) return segD(q, vec2(0.0, -0.5), vec2(0.0, 0.5));
   return min(segD(q, vec2(-0.32, -0.5), vec2(-0.32, 0.5)), min(segD(q, vec2(-0.32, 0.5), vec2(0.32, -0.5)), segD(q, vec2(0.32, -0.5), vec2(0.32, 0.5))));
 }
-/** Distance to the text SPIN 0.000 centred on the origin, with cap height 1. */
-float readoutD(vec2 p, int thousandths) {
-  float d = min(numeralD(p - vec2(-4.10, 0.0), 11), numeralD(p - vec2(-3.02, 0.0), 12));
-  d = min(d, min(numeralD(p - vec2(-2.26, 0.0), 13), numeralD(p - vec2(-1.42, 0.0), 14)));
-  d = min(d, numeralD(p - vec2(0.62, 0.0), thousandths / 1000));
-  d = min(d, numeralD(p - vec2(1.20, 0.0), 10));
-  d = min(d, numeralD(p - vec2(1.80, 0.0), thousandths / 100 % 10));
-  d = min(d, numeralD(p - vec2(2.80, 0.0), thousandths / 10 % 10));
-  return min(d, numeralD(p - vec2(3.80, 0.0), thousandths % 10));
+/** Distance to the text SPIN 00.0 % centred on the origin, with cap height 1; the leading zero is left out. */
+float readoutD(vec2 p, int tenths) {
+  float d = min(numeralD(p - vec2(-4.35, 0.0), 11), numeralD(p - vec2(-3.27, 0.0), 12));
+  d = min(d, min(numeralD(p - vec2(-2.51, 0.0), 13), numeralD(p - vec2(-1.67, 0.0), 14)));
+  if (tenths >= 100) d = min(d, numeralD(p - vec2(0.35, 0.0), tenths / 100 % 10));
+  d = min(d, numeralD(p - vec2(1.32, 0.0), tenths / 10 % 10));
+  d = min(d, numeralD(p - vec2(1.95, 0.0), 10) - 0.025);
+  d = min(d, numeralD(p - vec2(2.58, 0.0), tenths % 10));
+  vec2 q = p - vec2(4.05, 0.0);
+  d = min(d, segD(q, vec2(-0.27, -0.5), vec2(0.27, 0.5)));
+  return min(d, min(abs(length(q - vec2(-0.33, 0.29)) - 0.19), abs(length(q - vec2(0.33, -0.29)) - 0.19)));
 }
 `;

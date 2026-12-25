@@ -11,7 +11,7 @@ const { values } = parseArgs({
   },
 });
 const [width, height, frames] = [values.width, values.height, values.frames].map(Number);
-const views = { 'opening view': 16, 'low skim': 27, 'spinning hole': 53, 'last window': 66 };
+const views = { 'opening view': 16, 'low skim': 25, 'spinning hole': 47, 'last window': 60 };
 const { browser, page } = await openPage({ width: 640, height: 360, query: '?still&galaxy=512' });
 await page.waitForFunction(() => window.geodesic?.ready, null, { timeout: 300000 });
 const device = await page.evaluate(() => {

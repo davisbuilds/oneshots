@@ -2,7 +2,7 @@
 
 ![A broken moon and its trail of ice in front of a glowing accretion disk bent up and over a black hole](preview/hero.webp)
 
-An 82-second film and a playable observatory, drawn by the same real-time
+A 76-second film and a playable observatory, drawn by the same real-time
 WebGL 2 engine. Every pixel is a light ray traced backwards through the curved
 spacetime of a rotating black hole. The lensing is computed, not painted: the
 shadow, the photon ring, the far side of the disk folded over the top and the
@@ -19,9 +19,10 @@ Einstein ring that opens the film all come out of one set of equations.
 | Time | Act | What happens |
 | --- | --- | --- |
 | 0:00 | I. Quiet Approach | An Einstein ring closes on a dust lane. The title is part of the sky, so the hole bends it too. The disk ignites |
-| 0:13 | II. Scale and Velocity | A broken ice moon grows until it wipes the frame black, then opens on a low run across burning gas |
-| 0:34 | III. Frame Dragging | Over the pole with the camera locked, spin rises from 0 to 0.998 and the disk pours inward. Then down to the flattened edge of the shadow |
-| 0:57 | IV. The Plunge | Into the shadow, then a look back out. The whole universe shrinks to a point |
+| 0:13 | II. Scale and Velocity | A broken ice moon grows until its night side covers the lens, then slides off to open a low run across burning gas |
+| 0:30 | III. Frame Dragging | Over the pole, spin rises to 99.8 % of its maximum and the disk pours inward. The camera tilts down as it finishes, and the dark turns lopsided |
+| 0:51 | IV. The Plunge | Into the dark, then a look back out. The whole sky shrinks to a point |
+| 1:09 | End | Title card |
 
 Film time is the only input. Frame *i* is the engine evaluated at `i / fps`, so
 render speed never changes the picture.
@@ -40,8 +41,9 @@ or drag at any moment and the camera is yours from exactly that frame.
 | `H`, `M`, `F` | Hide the instruments, mute, full screen |
 
 Sliders set spin, disk inclination, temperature and turbulence. The camera can
-hover, ride a circular orbit or fall freely through the horizon. The telemetry
-reads the same observer the renderer is using for that frame.
+hover, ride a circular orbit or fall freely through the horizon. A sentence says
+what each view shows, and the light rays name the horizon and the special orbits.
+The telemetry reads the same observer the renderer is using for that frame.
 
 ## Build and verify
 
@@ -71,6 +73,9 @@ node tools/film.mjs --width 640 --height 268 --samples 1 --from 20 --to 30 --out
 | --- | --- |
 | `tests/kerr.test.js` | Rays shot through the integrator give the photon sphere at 3 M and `b_crit = 3√3 M`; horizon and ISCO radii; the shadow against Bardeen's critical curve; Doppler and colour ordering; null condition, symmetry and step-size convergence. A second integrator in Kerr–Schild coordinates agrees |
 | `tests/film.test.js` | Frames depend on time alone, no camera jumps, spin only rises, the camera never enters the gas |
+| `tests/bundle.test.js` | The light-bundle width used for filtering against real neighbouring rays, measured with the full metric |
+| `tests/rays.test.js` | The drawn light rays run straight far away and bend by the weak-field formula |
+| `tests/words.test.js` | The sentences on screen state the real clock ratio and gas temperature |
 | `tests/score.test.js` | Length, stereo width, no clipping, accents on the film's cues |
 | `tools/verify.mjs --physics` | GPU rays match the CPU integrator, ray by ray |
 | `tools/verify.mjs --browser` | The page from disk: every act, every control, no console errors, no network requests |
@@ -104,6 +109,11 @@ a blackbody at `T` seen through `g` is a blackbody at `gT`, looked up in a Planc
 table integrated against the CIE observer. Emission time is delayed along the
 ray, so the far side is seen as it was.
 
+**Filtering.** Lensing can squeeze a wide stretch of gas into one pixel. Each ray
+carries the width of its light bundle, from the geodesic deviation equation with
+the Kerr tidal field, and the gas is averaged over that width. This is what keeps
+the inner disk free of moire.
+
 **Photon ring.** Images beyond the first are thinner than a pixel. Extra samples
 go into a thin ribbon laid over the analytic critical curve.
 
@@ -129,6 +139,13 @@ Page–Thorne radial flux; all telemetry.
 
 **Chosen for the picture:**
 
+- **The camera hovers.** This is the biggest licence. In the film it keeps its
+  radius and does not fall (near a spinning hole it is carried round with space,
+  as a zero-angular-momentum observer). Someone really falling keeps most of the
+  sky open; only a hovering one sees it close to a point. The film stops just
+  outside the horizon. In the observatory, **Fall** is true free fall through it.
+- **Spin-up** is a sweep through different black holes, not an event. The camera
+  passes through them without its own motion adding aberration.
 - **Temperature scale.** Real disks around stellar and supermassive holes run at
   10⁵ to 10⁷ K and would look blue-white throughout. This one is far cooler, and
   its base temperature changes during the film. Temperature follows flux to the
@@ -136,18 +153,24 @@ Page–Thorne radial flux; all telemetry.
 - **Turbulence** is layered noise carried by the correct orbital shear, not a
   magnetohydrodynamic simulation.
 - **Disk thickness** is a fixed thin Gaussian. A small extra term, 5 % of the
-  inner light, keeps the outer disk from going dark.
-- **The camera hovers.** In the film it is at rest at each radius and does not
-  fall. A falling observer keeps most of the sky open; only a hovering one sees
-  it close to a point. The film stops just outside the horizon. In the
-  observatory, **Fall** is true free fall through it.
-- **Spin-up** is a sweep through different black holes, not an event. The camera
-  passes through them without its own motion adding aberration.
-- **The moon** is far too large, 0.6 M in radius, and only its position is
-  relativistic. Its surface light comes from a few broad sources.
+  inner light, keeps the outer disk from going dark. The gas is made more opaque
+  when the camera skims it. The disk lighting up from the inside at 0:12 and
+  fading at 1:05 is staging.
+- **The moon** is far too large, 0.6 M in radius, and broken on one side. Its
+  orbit and apparent position are relativistic. Its surface light comes from a
+  few broad sources and is dimmed as the camera passes.
 - **Clocks.** The film runs six units of M per second. Gas is not sped up as the
   camera's clock slows near the horizon.
 - **Grading.** Exposure, sky and star brightness and saturation follow the shot.
+  Tone mapping compresses the brightness difference between the approaching and
+  receding sides, most of all in the wide shots.
+- **Stars.** Where lensing squeezes the sky, faint stars blend into a glow and a
+  layer of brighter ones is added, so the window keeps visible stars.
+- **Light rays** in the observatory are a diagram: exact paths drawn in flat
+  coordinate space, hidden only by the horizon. The gas is thinned and dimmed
+  while they are shown.
+- **Filtering** treats every light bundle as round, with its longest width. For
+  rays that wind around a fast hole this blurs more than necessary.
 - **Inside the horizon** the observatory stops at the inner horizon, where the
   classical solution cannot be trusted.
 

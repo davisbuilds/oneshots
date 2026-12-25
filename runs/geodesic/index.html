@@ -8,10 +8,10 @@
 <style>
 :root {
   --ink: #f1ebe1;
-  --soft: rgba(241, 235, 225, 0.66);
+  --soft: rgba(241, 235, 225, 0.8);
   --line: rgba(241, 235, 225, 0.24);
   --warm: #f0b775;
-  --plate: rgba(9, 8, 8, 0.74);
+  --plate: rgba(9, 8, 8, 0.9);
   --edge: clamp(16px, 2.2vw, 34px);
   font: 400 14px/1.45 "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", "Noto Sans", sans-serif;
   color: var(--ink);
@@ -40,6 +40,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 
 #hero { position: fixed; left: var(--edge); bottom: calc(var(--edge) + 5vh); max-width: 420px; opacity: 0; pointer-events: none; transition: opacity 0.7s; }
 [data-mode="hero"] #hero { opacity: 1; pointer-events: auto; }
+#hero::before { content: ""; position: absolute; inset: -90px -150px -70px -120px; z-index: -1; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.82) 45%, transparent); }
 #hero h1 { margin: 0 0 14px -0.04em; font-size: clamp(38px, 5.6vw, 84px); font-weight: 300; line-height: 1; letter-spacing: 0.02em; }
 #hero p { margin: 0 0 28px; font-size: 16px; color: rgba(241, 235, 225, 0.86); text-shadow: 0 0 18px #000, 0 1px 3px #000; text-wrap: pretty; }
 .actions { display: flex; gap: 12px; }
@@ -54,23 +55,35 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 .bare #hud > *, [data-mode="film"].idle #hud > * { pointer-events: none !important; }
 [data-mode="film"].idle, .bare #view { cursor: none; }
 
-#hud header { position: absolute; top: var(--edge); left: var(--edge); display: flex; gap: 16px; align-items: baseline; padding: 7px 16px 8px; background: var(--plate); border-radius: 6px; }
-#home { font-size: 17px; letter-spacing: 0.02em; }
+#hud header { position: absolute; top: var(--edge); left: var(--edge); max-width: 330px; padding: 9px 16px 10px; background: var(--plate); border-radius: 6px; }
+#home { margin-right: 12px; font-size: 17px; letter-spacing: 0.02em; }
+#caption { margin: 6px 0 0; font-size: 15px; text-wrap: pretty; }
+#caption:empty { display: none; }
+#caption span { display: block; margin-top: 6px; color: var(--soft); font-size: 14px; }
 #where { color: var(--soft); }
 
-#telemetry { position: absolute; left: var(--edge); bottom: calc(var(--edge) + 74px); margin: 0; width: 246px; padding: 12px 16px; background: var(--plate); border-radius: 6px; }
+#telemetry { position: absolute; left: var(--edge); bottom: calc(var(--edge) + 74px); margin: 0; width: 282px; padding: 10px 16px 11px; background: var(--plate); border-radius: 6px; }
+#telemetry dl { margin: 0; }
 #telemetry div { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0; }
 #telemetry dt { color: var(--soft); }
-#telemetry dt i { font-style: normal; color: rgba(241, 235, 225, 0.5); margin-left: 5px; font-size: 12px; }
+#telemetry dt i { font-style: normal; color: rgba(241, 235, 225, 0.6); margin-left: 5px; font-size: 12px; }
+#t-far { margin: 6px 0 0; padding-top: 9px; border-top: 1px solid rgba(241, 235, 225, 0.13); }
 #telemetry sub { font-size: 9px; line-height: 0; }
 #telemetry dd { margin: 0; font-size: 16px; font-variant-numeric: tabular-nums; }
 
 #panel { position: absolute; top: var(--edge); right: var(--edge); width: 262px; max-height: calc(100vh - 2 * var(--edge) - 70px); overflow: auto; padding: 4px 18px 14px; background: var(--plate); border-radius: 6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.closed #panel, .closed #telemetry { display: none; }
+.closed #panel, .closed[data-mode="explore"] #telemetry { display: none; }
 fieldset { border: 0; margin: 0; padding: 11px 0 0; min-width: 0; }
 fieldset + fieldset { border-top: 1px solid rgba(241, 235, 225, 0.13); margin-top: 11px; }
 legend { float: left; width: 100%; padding: 0 0 6px; font-weight: 600; }
 legend + * { clear: both; }
+legend button { display: flex; justify-content: space-between; align-items: center; width: 100%; font-weight: 600; text-align: left; }
+legend button::after { content: ""; width: 7px; height: 7px; margin: 0 3px 3px 0; border: solid var(--soft); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+legend button[aria-expanded="true"]::after { transform: translateY(3px) rotate(225deg); }
+legend button:hover { color: var(--warm); }
+.folded { padding-bottom: 0; }
+.folded legend { padding-bottom: 0; }
+.folded .extra { display: none; }
 .quiet { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .row { align-items: center; margin-top: 0; }
 .row select { width: 120px; margin: 0; }
@@ -83,22 +96,26 @@ input[type="range"]::-moz-range-progress { height: 2px; background: var(--ink); 
 input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 50%; background: var(--ink); }
 input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); }
 input[type="range"]:hover::-webkit-slider-thumb { background: var(--warm); }
+input[type="range"]:focus-visible { outline: none; }
+input[type="range"]:focus-visible::-webkit-slider-thumb { background: var(--warm); box-shadow: 0 0 0 5px rgba(240, 183, 117, 0.4); }
+input[type="range"]:focus-visible::-moz-range-thumb { background: var(--warm); box-shadow: 0 0 0 5px rgba(240, 183, 117, 0.4); }
 select { width: 100%; height: 34px; margin-top: 6px; padding: 0 8px; background: rgba(20, 18, 17, 0.9); border: 1px solid var(--line); border-radius: 5px; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .choices button, .segments button, .switch, #ray-fire { min-height: 34px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px; line-height: 1.2; transition: border-color 0.15s, background 0.15s; }
-.choices button:nth-child(4) { grid-column: 1 / -1; order: 1; }
+.choices button:last-child { grid-column: 1 / -1; }
 .choices button:hover, .segments button:hover, .switch:hover, #ray-fire:hover { border-color: var(--ink); }
-.segments { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 8px; }
+.segments { display: grid; grid-template-columns: repeat(3, 1fr); }
 .segments button { border-radius: 0; margin-left: -1px; }
 .segments button:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
 .segments button:last-child { border-radius: 0 5px 5px 0; }
 [aria-pressed="true"].switch, .segments [aria-pressed="true"], .choices .on { background: var(--ink); color: #100e0c; border-color: var(--ink); }
 .switch, #ray-fire { width: 100%; }
-#ray-tools .extra { display: none; }
-#ray-tools.on .extra { display: block; }
+#ray-tools { display: none; padding-top: 4px; }
+#ray-tools.on { display: block; }
 #ray-fire { margin-top: 8px; }
-#ray-tally { margin: 10px 0 0; color: var(--soft); }
-#ray-tally b { font-weight: 600; font-variant-numeric: tabular-nums; }
+#ray-tally { margin: 9px 0 0; padding: 0; list-style: none; }
+#ray-tally li { display: grid; grid-template-columns: 2ch 1fr; gap: 9px; }
+#ray-tally b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 #ray-tally .e { color: #7fc6ff; }
 #ray-tally .c { color: #ff7d5c; }
 #ray-tally .o { color: #ffcf6e; }
@@ -121,6 +138,15 @@ select { width: 100%; height: 34px; margin-top: 6px; padding: 0 8px; background:
 #hud footer > button { flex: none; color: var(--soft); }
 #hud footer > #play { color: var(--ink); }
 #tools[aria-pressed="true"] { color: var(--ink) !important; }
+#mute { width: 30px; height: 40px; display: grid; place-items: center; }
+#mute svg { width: 24px; fill: currentColor; }
+#mute .i-loud, #mute .i-quiet { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+#mute[aria-pressed="true"] .i-loud, #mute[aria-pressed="false"] .i-quiet { display: none; }
+
+#notes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none !important; }
+#notes line { stroke: var(--ink); stroke-width: 1; opacity: 0.75; }
+#notes circle { fill: var(--ink); }
+#notes text { fill: var(--ink); font-size: 14px; paint-order: stroke; stroke: rgba(0, 0, 0, 0.85); stroke-width: 5px; stroke-linejoin: round; }
 
 #toast { position: fixed; left: 0; right: 0; bottom: calc(var(--edge) + 82px); margin: auto; width: fit-content; max-width: min(520px, 86vw); padding: 9px 16px; border-radius: 6px; background: var(--plate); opacity: 0; transition: opacity 0.4s; pointer-events: none; text-align: center; }
 #toast.on { opacity: 1; }
@@ -129,10 +155,18 @@ select { width: 100%; height: 34px; margin-top: 6px; padding: 0 8px; background:
   #chapters button { display: none; }
   #timeline { height: 28px; }
   #hud footer { gap: 10px; }
-  #hide, #clock { display: none; }
-  #telemetry { width: auto; right: var(--edge); display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); column-gap: 20px; }
-  #panel { bottom: calc(var(--edge) + 72px); top: auto; left: var(--edge); width: auto; max-height: 56vh; }
-  #telemetry { bottom: auto; top: calc(var(--edge) + 38px); }
+  #telemetry { width: auto; right: var(--edge); }
+  #telemetry dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); column-gap: 24px; }
+  #hud header { right: var(--edge); max-width: none; }
+  #panel { bottom: calc(var(--edge) + 72px); top: auto; left: var(--edge); width: auto; max-height: 38vh; }
+  #telemetry { bottom: calc(var(--edge) + 72px); }
+  .closed[data-mode="explore"] #telemetry { display: block; }
+  body:not(.closed)[data-mode="explore"] #telemetry, #t-far { display: none; }
+}
+@media (max-height: 640px) {
+  fieldset { padding-top: 7px; }
+  fieldset + fieldset { margin-top: 7px; }
+  #panel { padding-bottom: 9px; }
 }
 @media (max-height: 560px) {
   #telemetry { bottom: calc(var(--edge) + 66px); padding: 6px 14px; }
@@ -156,7 +190,7 @@ select { width: 100%; height: 34px; margin-top: 6px; padding: 0 8px; background:
 
 <main id="hero">
   <h1>Geodesic</h1>
-  <p>Falling into a spinning black hole. Every ray of light here is integrated through curved spacetime as you watch.</p>
+  <p>Fall into a spinning black hole. Every point of light is traced through curved space while you watch.</p>
   <div class="actions">
     <button id="play-film" type="button">Play film</button>
     <button id="explore" type="button">Explore</button>
@@ -164,62 +198,72 @@ select { width: 100%; height: 34px; margin-top: 6px; padding: 0 8px; background:
 </main>
 
 <div id="hud">
+  <svg id="notes" aria-hidden="true"></svg>
   <header>
-    <button id="home" type="button" title="Back to the opening view">Geodesic</button>
-    <span id="where"></span>
+    <div><button id="home" type="button" title="Back to the opening view">Geodesic</button> <span id="where"></span></div>
+    <p id="caption" aria-live="polite"></p>
   </header>
 
-  <dl id="telemetry" aria-label="Live telemetry">
+  <section id="telemetry" aria-label="Live telemetry"><dl>
     <div><dt>Distance <i>r / r<sub>s</sub></i></dt><dd id="t-r"></dd></div>
     <div><dt>Spin <i>a*</i></dt><dd id="t-a"></dd></div>
-    <div><dt>Orbital speed <i>v / c</i></dt><dd id="t-v"></dd></div>
+    <div><dt><span id="n-v"></span> <i>v / c</i></dt><dd id="t-v"></dd></div>
     <div><dt>Redshift <i>z</i></dt><dd id="t-z"></dd></div>
     <div><dt>Clock rate <i>dτ / dt</i></dt><dd id="t-c"></dd></div>
-  </dl>
+  </dl><p id="t-far"></p></section>
 
   <aside id="panel" aria-label="Instruments">
-    <fieldset>
+    <fieldset id="hole">
       <legend>Black hole</legend>
-      <label for="spin">Spin <output id="spin-out" for="spin"></output></label>
-      <input id="spin" type="range" min="0" max="0.998" step="0.001">
-    </fieldset>
-    <fieldset id="ray-tools">
-      <legend>Light rays</legend>
-      <button id="rays" type="button" class="switch" aria-pressed="false">Show light rays</button>
       <div class="extra">
-        <label for="ray-aim">Aim <output id="ray-aim-out" for="ray-aim"></output></label>
-        <input id="ray-aim" type="range" min="-9" max="9" step="0.05" value="0">
-        <label for="ray-spread">Spread <output id="ray-spread-out" for="ray-spread"></output></label>
-        <input id="ray-spread" type="range" min="0.05" max="10" step="0.05" value="8.5">
-        <label for="ray-tilt">Tilt <output id="ray-tilt-out" for="ray-tilt"></output></label>
-        <input id="ray-tilt" type="range" min="0" max="90" step="1" value="10">
-        <button id="ray-fire" type="button">Fire again</button>
-        <p id="ray-tally" aria-live="polite"></p>
+        <label for="spin">Spin <output id="spin-out" for="spin"></output></label>
+        <input id="spin" type="range" min="0" max="0.998" step="0.001">
       </div>
     </fieldset>
-    <fieldset>
-      <legend>Camera</legend>
-      <div class="choices" id="presets">
+    <fieldset id="light" data-fold>
+      <legend>Light rays</legend>
+      <div class="extra">
+        <button id="rays" type="button" class="switch" aria-pressed="false">Show light rays</button>
+        <div id="ray-tools">
+          <label for="ray-aim">Aim <output id="ray-aim-out" for="ray-aim"></output></label>
+          <input id="ray-aim" type="range" min="-9" max="9" step="0.05" value="-5.2">
+          <label for="ray-spread">Spread <output id="ray-spread-out" for="ray-spread"></output></label>
+          <input id="ray-spread" type="range" min="0.05" max="9" step="0.05" value="1.8">
+          <label for="ray-tilt">Tilt <output id="ray-tilt-out" for="ray-tilt"></output></label>
+          <input id="ray-tilt" type="range" min="0" max="90" step="1" value="10">
+          <button id="ray-fire" type="button">Fire again</button>
+          <ul id="ray-tally" aria-live="polite"></ul>
+        </div>
+      </div>
+    </fieldset>
+    <fieldset id="places" data-fold>
+      <legend>Go to</legend>
+      <div class="extra choices">
         <button type="button" data-preset="deep">Deep field</button>
         <button type="button" data-preset="plane">Disk plane</button>
         <button type="button" data-preset="polar">Polar view</button>
-        <button type="button" data-preset="skim">Photon sphere skim</button>
         <button type="button" data-preset="plunge">Plunge</button>
+        <button type="button" data-preset="skim">Photon sphere skim</button>
       </div>
-      <div class="segments" id="motion" role="group" aria-label="Camera motion">
+    </fieldset>
+    <fieldset id="motion" data-fold>
+      <legend>Camera motion</legend>
+      <div class="extra segments">
         <button type="button" data-motion="hover" aria-pressed="true">Hover</button>
         <button type="button" data-motion="orbit" aria-pressed="false">Orbit</button>
         <button type="button" data-motion="fall" aria-pressed="false">Fall</button>
       </div>
     </fieldset>
-    <fieldset>
+    <fieldset id="disk" data-fold>
       <legend>Disk</legend>
-      <label for="inclination">Inclination <output id="inclination-out" for="inclination"></output></label>
-      <input id="inclination" type="range" min="2" max="89" step="0.1">
-      <label for="temperature">Temperature <output id="temperature-out" for="temperature"></output></label>
-      <input id="temperature" type="range" min="500" max="6000" step="10">
-      <label for="turbulence">Turbulence <output id="turbulence-out" for="turbulence"></output></label>
-      <input id="turbulence" type="range" min="0" max="1.3" step="0.01">
+      <div class="extra">
+        <label for="inclination">Tilt <output id="inclination-out" for="inclination"></output></label>
+        <input id="inclination" type="range" min="2" max="89" step="0.1" aria-label="Disk inclination">
+        <label for="temperature">Hottest gas <output id="temperature-out" for="temperature"></output></label>
+        <input id="temperature" type="range" min="300" max="6000" step="10" aria-label="Disk temperature">
+        <label for="turbulence">Turbulence <output id="turbulence-out" for="turbulence"></output></label>
+        <input id="turbulence" type="range" min="0" max="1.3" step="0.01">
+      </div>
     </fieldset>
     <fieldset>
       <legend class="quiet">Picture</legend>
@@ -241,7 +285,7 @@ select { width: 100%; height: 34px; margin-top: 6px; padding: 0 8px; background:
       <input id="scrub" type="range" min="0" step="0.01" aria-label="Film time">
       <ol id="chapters"></ol>
     </div>
-    <button id="mute" type="button" aria-pressed="false">Sound on</button>
+    <button id="mute" type="button" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6L12 18.6V5.4L7.6 9.5z"/><path class="i-loud" d="M14.6 8.4a5 5 0 0 1 0 7.2M17 6a8.4 8.4 0 0 1 0 12"/><path class="i-quiet" d="M15 9.4l5.2 5.2M20.2 9.4L15 14.6"/></svg></button>
     <button id="tools" type="button" aria-pressed="true">Instruments</button>
     <button id="hide" type="button" title="H brings the interface back">Hide</button>
   </footer>
@@ -4688,6 +4732,11 @@ function photonOrbitRadius(a, prograde = true) {
   return 2 * (1 + Math.cos((2 / 3) * Math.acos(prograde ? -a : a)));
 }
 
+/** Impact parameter in the equatorial plane at which light is just captured: it settles on the circular photon orbit. */
+function captureEdge(a, prograde = true) {
+  return 3 * Math.sqrt(photonOrbitRadius(a, prograde)) + (prograde ? -a : a);
+}
+
 function sphericalPhotonConstants(a, r) {
   const xi = -(r * r * r - 3 * r * r + a * a * r + a * a) / (a * (r - 1));
   const eta = (-(r ** 3) * (r ** 3 - 6 * r * r + 9 * r - 4 * a * a)) / (a * a * (r - 1) ** 2);
@@ -4810,7 +4859,7 @@ function mulberry32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-return { M_PER_RS, horizonRadius, cauchyRadius, ergosphereRadius, iscoRadius, photonOrbitRadius, sphericalPhotonConstants, criticalCurve, keplerOmega, circularOrbit, diskRedshift, zamo, orbitalSpeed, pageThorneFlux, azimuthOffset, mulberry32 };
+return { M_PER_RS, horizonRadius, cauchyRadius, ergosphereRadius, iscoRadius, photonOrbitRadius, captureEdge, sphericalPhotonConstants, criticalCurve, keplerOmega, circularOrbit, diskRedshift, zamo, orbitalSpeed, pageThorneFlux, azimuthOffset, mulberry32 };
 })();
 
 modules["src/film/shot.js"] = (() => {
@@ -4903,7 +4952,7 @@ const BASE_SHOT = {
   cardSize: 0.075,
   cardOffset: 0,
   readoutAlpha: 0,
-  readoutSize: 0.026,
+  readoutSize: 0.030,
   readoutSide: 0,
   readoutLift: 0,
   moon: 0,
@@ -5002,29 +5051,29 @@ const SHUTTER = 0.4;
 
 const CHAPTERS = [
   { id: 'approach', at: 0, numeral: 'I', title: 'Quiet Approach' },
-  { id: 'scale', at: 13, numeral: 'II', title: 'Scale and Velocity' },
-  { id: 'frame', at: 31, numeral: 'III', title: 'Frame Dragging' },
-  { id: 'plunge', at: 52, numeral: 'IV', title: 'The Plunge' },
-  { id: 'end', at: 69.6, numeral: '', title: 'End' },
+  { id: 'scale', at: 13.4, numeral: 'II', title: 'Scale and Velocity' },
+  { id: 'frame', at: 30.4, numeral: 'III', title: 'Frame Dragging' },
+  { id: 'plunge', at: 50.6, numeral: 'IV', title: 'The Plunge' },
+  { id: 'end', at: 68.7, numeral: '', title: 'End' },
 ];
 
 /** Moments that the picture and the score share, in seconds. */
 const CUES = {
   ringCloses: 3.2,
-  title: 5.6,
-  titleFolds: 8.8,
-  ignition: 11.2,
-  moonClosest: 20.8,
-  diskSkim: 25.6,
-  eye: 34.9,
-  spinStart: 36,
-  spinEnd: 43.6,
-  ringSkim: 49.7,
-  dark: 54.4,
-  turnOutward: 55.2,
-  horizon: 68.4,
-  black: 69,
-  card: 70.4,
+  title: 5.8,
+  titleFolds: 9.2,
+  ignition: 11.6,
+  moonClosest: 20.4,
+  diskSkim: 24.8,
+  eye: 34.8,
+  spinStart: 35.9,
+  spinEnd: 41.4,
+  ringSkim: 48,
+  dark: 52.8,
+  turnOutward: 54,
+  horizon: 67.6,
+  black: 68.2,
+  card: 69.2,
 };
 
 const simTime = (t) => 120 + SIM_RATE * t;
@@ -5037,38 +5086,38 @@ const EQUATOR = Math.PI / 2;
 const above = (r, height) => Math.acos(height / r);
 
 const TRACKS = {
-  r: track([[0, 86], [3.2, 80], [7, 66], [10.8, 52], [13.9, 40], [16.7, 31], [18.8, 26], [20.2, 24.05], [20.8, 23.6], [21.3, 22.2], [22, 19.4], [23, 16.4], [24.08, 14], [25.52, 12], [27.6, 9.4], [28.95, 8.6], [30.6, 9.8], [33.13, 13.8], [35.63, 16], [41.6, 15.7], [43.4, 15.2], [45.8, 14.2], [48.3, 11.6], [49.9, 8.4], [51.7, 6.2], [53.2, 4.2], [54.4, 2.7], [55.4, 2.2], [56.8, 1.95], [60.17, 1.62], [64.23, 1.26], [67, 1.078], [68.4, 1.06335], [76, 1.06335]], { log: true, ...cam }),
-  theta: track([[0, 1.48], [3.2, EQUATOR - 0.06], [5.6, 1.45], [8.4, 1.453], [10.7, 1.548], [12.8, 1.50], [14.54, 1.462], [17.1, 1.478], [19.2, 1.548], [20.8, above(23.6, 0.06)], [21.3, above(22.2, 0.35)], [22, above(19.4, 0.9)], [23, above(16.4, 0.95)], [24.08, above(14, 0.85)], [25.52, above(12, 0.72)], [27.6, above(9.4, 0.72)], [28.95, above(8.6, 1.15)], [30.6, 1.36], [32.45, 1.13], [34.23, 0.78], [35.71, 0.42], [36.67, 0.34], [41, 0.34], [43, 0.74], [45, 1.24], [47.7, 1.39], [49.9, 1.39], [51.7, 1.33], [53.2, 1.16], [54.4, 0.88], [55.4, 0.72], [58.63, 0.46], [63.07, 0.24], [68.4, 0.1]], cam),
-  phi: track([[0, -0.21], [2.6, -0.014], [3.4, 0.004], [4.4, 0.03], [7.2, 0.74], [8.8, 0.84], [10.7, 0.85], [13, moonAt(13, 0.21)], [15.5, moonAt(15.5, 0.10)], [17.5, moonAt(17.5, 0.045)], [19.3, moonAt(19.3, 0.03)], [20.8, moonAt(20.8, 0)], [21.6, moonAt(21.6, -0.03)], [23.2, 0.80], [25.44, 0.34], [27.6, -0.20], [30.6, -0.86], [32.79, -1.02], [38.67, -1.08], [44.27, -1.0], [49.67, -0.86], [54.97, -0.7], [67.93, -0.3]], cam),
-  yaw: track([[0, -0.24], [3.2, 0], [10.7, 0], [13.5, 0.10], [15.5, 0.20], [17.9, 0.16], [20.4, 0], [23.6, 0], [25.68, -0.08], [28.4, -0.20], [30.6, -0.22], [32.96, 0], [41.8, 0], [43.84, 0.04], [45.8, 0.05], [48.3, -0.14], [49.9, -0.34], [51.1, -0.34], [52.64, -0.06], [53.8, 0.30], [54.7, 0.36], [55.7, 0.16], [57, 0]], cam),
-  pitch: track([[0, -0.12], [3.2, 0], [4.6, 0], [6.4, 0.055], [9.4, 0.05], [11.4, 0], [20.4, 0], [23.1, -0.09], [26, -0.13], [28.4, -0.13], [31.95, 0], [47.44, 0], [49.67, -0.02], [51.7, 0], [54.4, 0], [55.1, 0.42], [55.95, 1.5], [57.1, 2.6], [58.4, Math.PI], [76, Math.PI]], cam),
-  roll: track([[0, 0.62], [3.2, 0.52], [6.4, 0], [19.8, 0], [21.95, -0.06], [24.4, -0.16], [27.6, -0.20], [30.23, -0.10], [32.79, 0], [36.67, 0.24], [40, 0.28], [41.8, 0.28], [43.62, 0.12], [45.58, 0], [48.3, -0.08], [50.7, -0.18], [54.25, 0]], cam),
-  fov: track([[0, 27], [4.4, 27.5], [7.4, 44], [10.7, 42], [13.9, 37], [17.9, 40], [20.8, 46], [21.95, 60], [23.28, 68], [25.52, 70], [27.6, 67], [30.23, 58], [33.13, 48], [37.33, 46], [41.6, 46], [43.62, 51], [47.01, 51], [48.53, 40], [50.1, 27], [51.1, 27], [53.2, 54], [54.54, 62], [55.71, 74], [58.63, 88], [63.07, 92], [67.47, 104], [68.6, 116], [76, 116]], cam),
-  spin: track([[0, 0], [CUES.spinStart, 0], [37.6, 0.42], [39.3, 0.80], [41.4, 0.95], [CUES.spinEnd, 0.998], [76, 0.998]], cam),
+  r: track([[0, 86], [3.2, 80], [7.4, 66], [11.2, 52], [14.23, 40], [16.57, 31], [18.4, 26], [19.8, 24.05], [20.4, 23.6], [20.9, 22.2], [21.6, 19.4], [22.3, 16.4], [23.33, 14], [24.7, 12], [26.79, 9.4], [28.21, 8.6], [30.04, 9.8], [32.84, 13.8], [35.53, 16], [39.95, 15.7], [41.26, 15.2], [43.55, 14.2], [46.08, 11.6], [47.88, 8.4], [49.91, 6.2], [51.6, 4.2], [52.8, 2.7], [54.3, 2.2], [55.84, 1.95], [58.73, 1.62], [62.65, 1.26], [65.94, 1.078], [67.6, 1.06335], [76, 1.06335]], { log: true, ...cam }),
+  theta: track([[0, 1.48], [3.2, EQUATOR - 0.06], [5.84, 1.45], [8.8, 1.453], [11.1, 1.548], [13.2, 1.50], [14.77, 1.462], [16.9, 1.478], [18.8, 1.548], [20.4, above(23.6, 0.06)], [20.9, above(22.2, 0.5)], [21.5, above(19.8, 1.8)], [22.4, above(16.2, 1.5)], [23.4, above(13.9, 0.95)], [24.7, above(12, 0.72)], [26.79, above(9.4, 0.72)], [28.21, above(8.6, 1.15)], [30.04, 1.36], [32.09, 1.13], [34.06, 0.78], [35.61, 0.42], [36.38, 0.34], [39.52, 0.34], [40.97, 0.74], [42.77, 1.24], [45.4, 1.39], [47.88, 1.39], [49.91, 1.33], [51.6, 1.16], [52.8, 0.88], [54.3, 0.72], [57.49, 0.46], [61.28, 0.24], [67.6, 0.1]], cam),
+  phi: track([[0, -0.21], [2.6, -0.014], [3.4, 0.004], [4.4, 0.03], [7.6, 0.74], [9.2, 0.84], [11.1, 0.85], [13.4, moonAt(13.4, 0.21)], [15.57, moonAt(15.57, 0.10)], [17.23, moonAt(17.23, 0.045)], [18.9, moonAt(18.9, 0.03)], [20.4, moonAt(20.4, 0)], [21.2, moonAt(21.2, -0.03)], [22.49, 0.80], [24.62, 0.34], [26.79, -0.20], [30.04, -0.86], [32.46, -1.02], [37.83, -1.08], [42.05, -1.0], [47.62, -0.86], [53.66, -0.7], [67.04, -0.3]], cam),
+  yaw: track([[0, -0.24], [3.2, 0], [11.1, 0], [13.9, 0.10], [15.57, 0.20], [17.57, 0.16], [20, 0], [22.87, 0], [24.86, -0.08], [27.6, -0.20], [30.04, -0.22], [32.65, 0], [40.1, 0], [41.63, 0.04], [43.55, 0.05], [46.08, -0.14], [47.88, -0.34], [49.23, -0.34], [50.97, -0.06], [52, 0.34], [52.9, 0.72], [53.7, 0.74], [54.7, 0.32], [55.9, 0]], cam),
+  pitch: track([[0, -0.12], [3.2, 0], [4.6, 0], [6.8, 0.055], [9.8, 0.05], [11.8, 0], [20, 0], [22.4, -0.09], [25.18, -0.13], [27.6, -0.13], [31.53, 0], [45.15, 0], [47.62, -0.02], [49.91, 0], [53.2, 0], [53.95, 0.34], [54.95, 1.5], [56.17, 2.6], [57.3, Math.PI], [76, Math.PI]], cam),
+  roll: track([[0, 0.62], [3.2, 0.52], [6.8, 0], [19.4, 0], [21.55, -0.06], [23.63, -0.16], [26.79, -0.20], [29.63, -0.10], [32.46, 0], [36.38, 0.24], [38.79, 0.28], [40.1, 0.28], [41.42, 0.12], [43.33, 0], [46.08, -0.08], [48.78, -0.18], [52.65, 0]], cam),
+  fov: track([[0, 27], [4.4, 27.5], [7.8, 44], [11.1, 42], [14.23, 37], [17.57, 40], [20.4, 46], [21.55, 60], [22.57, 68], [24.7, 70], [26.79, 67], [29.63, 58], [32.84, 48], [36.86, 46], [39.95, 46], [41.42, 51], [44.73, 51], [46.34, 40], [48.11, 27], [49.23, 27], [51.6, 54], [53.01, 62], [54.64, 74], [57.49, 88], [61.28, 92], [66.5, 104], [67.8, 116], [76, 116]], cam),
+  spin: track([[0, 0], [CUES.spinStart, 0], [37.06, 0.42], [38.29, 0.80], [39.81, 0.95], [CUES.spinEnd, 0.998], [76, 0.998]], cam),
   hover: track([[0, 1], [76, 1]]),
   diskFront: track([[0, 6], [CUES.ignition, 6], [CUES.ignition + 0.9, 7], [CUES.ignition + 2.4, 22], [76, 22]], { log: true }),
   diskFrontGain: track([[0, 5], [CUES.ignition, 5], [CUES.ignition + 1.5, 2.2], [CUES.ignition + 2.4, 0], [76, 0]]),
-  diskTemperature: track([[0, 1760], [17.9, 1760], [21.18, 1180], [25.2, 980], [28.4, 900], [31.95, 1160], [36, 1280], [38.67, 840], [41, 610], [48.53, 340], [53.88, 340], [56.92, 480], [61.33, 480], [66.73, 330], [76, 330]]),
-  diskDim: track([[0, 1], [55, 1], [58, 0.55], [62.47, 0.45], [66.2, 0.11], [76, 0.11]], { log: true }),
-  diskOpacity: track([[0, 16], [20.3, 16], [20.8, 40], [21.6, 75], [26, 60], [29, 40], [76, 40]]),
-  diskTurbulence: track([[0, 0.85], [31, 0.85], [34, 0.68], [42, 0.62], [45.5, 0.72], [52, 0.85], [76, 0.85]]),
+  diskTemperature: track([[0, 1760], [17.57, 1760], [20.78, 1380], [22.4, 1260], [24.8, 980], [27.6, 900], [31.53, 1160], [35.9, 1280], [37.83, 840], [39.52, 610], [46.34, 340], [52.28, 340], [55.97, 480], [59.66, 480], [65.62, 330], [76, 330]]),
+  diskDim: track([[0, 1], [53.7, 1], [56.98, 0.55], [60.58, 0.45], [64, 0.13], [65.2, 0.05], [66, 0.011], [66.7, 0.0022], [67.3, 0.0005], [76, 0.0005]], { log: true }),
+  diskOpacity: track([[0, 16], [19.9, 16], [20.4, 60], [20.9, 190], [22.4, 170], [25.18, 70], [28.26, 40], [76, 40]]),
+  diskTurbulence: track([[0, 0.85], [30.48, 0.85], [33.8, 0.68], [40.24, 0.62], [43.25, 0.72], [50.25, 0.85], [76, 0.85]]),
   diskOuter: track([[0, 18], [76, 18]]),
-  exposure: track([[0, 1.0], [5, 0.9], [7, 0.8], [11, 0.8], [12.2, 1.3], [13.9, 1.1], [17.9, 1.0], [20.6, 0.55], [21.95, 0.33], [23.28, 0.26], [25.52, 0.26], [27.12, 0.25], [28.77, 0.16], [32.79, 0.22], [36, 0.27], [38.33, 0.17], [41, 0.072], [43.2, 0.048], [45.8, 0.033], [48.99, 0.0095], [50.7, 0.0056], [53.2, 0.0062], [54.54, 0.0075], [56.02, 0.0075], [58.63, 0.0052], [63.07, 0.0022], [65.68, 0.0008], [67, 0.00026], [67.7, 0.00016], [68.3, 0.00022], [68.8, 0.0004], [76, 0.0004]], { log: true, smooth: 0.12 }),
-  bloom: track([[0, 1], [36, 1], [41.33, 0.6], [63.07, 0.5], [76, 0.8]], { log: true }),
-  readoutSide: track([[0, 0], [37.33, 0], [39.33, -0.05], [41.7, -0.08], [76, -0.08]]),
-  readoutLift: track([[0, 0], [37.33, 0], [39.33, 0.07], [41.7, 0.12], [76, 0.12]]),
-  veil: track([[0, 0.7], [11, 0.7], [13.9, 1.1], [18.8, 1.0], [22.72, 0.7], [36, 0.6], [41.33, 0.3], [59.65, 0.2], [76, 0.3]], { log: true }),
-  streak: track([[0, 0.05], [36, 0.05], [41.33, 0.012], [65.43, 0.008], [67.93, 0], [76, 0]]),
-  starGain: track([[0, 1], [5.2, 1], [6.4, 0.7], [11, 0.7], [15.5, 0.75], [36.33, 0.8], [41.7, 1.6], [51.7, 5], [56.4, 36], [60.17, 60], [63.35, 130], [66, 320], [76, 320]], { log: true }),
-  skyGain: track([[0, 1.7], [4.4, 1.5], [6.6, 0.6], [11.4, 0.6], [14.38, 0.95], [19.8, 0.95], [22.24, 1.8], [29.32, 2.2], [36.33, 2.2], [41.7, 3.2], [51.7, 6], [56.4, 13], [60.17, 14], [66, 16], [76, 16]]),
+  exposure: track([[0, 1.0], [5, 0.9], [7.4, 0.8], [11.4, 0.8], [12.6, 1.3], [14.23, 1.1], [17.57, 1.0], [20.2, 0.62], [21.55, 0.5], [22.57, 0.36], [24.7, 0.27], [26.31, 0.25], [28.01, 0.16], [32.46, 0.22], [35.9, 0.27], [37.59, 0.17], [39.52, 0.072], [41.11, 0.048], [43.55, 0.033], [46.85, 0.0095], [48.78, 0.0056], [51.6, 0.0062], [53.01, 0.0075], [54.98, 0.0075], [57.49, 0.0052], [61.28, 0.0020], [64.37, 0.00052], [65.94, 0.000105], [66.77, 0.000045], [67.48, 0.000035], [76, 0.000035]], { log: true, smooth: 0.12 }),
+  bloom: track([[0, 1], [35.9, 1], [39.76, 0.6], [61.28, 0.5], [76, 0.8]], { log: true }),
+  readoutSide: track([[0, 0], [36.86, 0], [38.31, -0.05], [40.02, -0.08], [76, -0.08]]),
+  readoutLift: track([[0, 0], [36.86, 0], [38.31, 0.07], [40.02, 0.12], [76, 0.12]]),
+  veil: track([[0, 0.7], [11.4, 0.7], [14.23, 1.1], [18.4, 1.0], [22.12, 0.7], [35.9, 0.6], [39.76, 0.3], [58.31, 0.2], [76, 0.3]], { log: true }),
+  streak: track([[0, 0.05], [35.9, 0.05], [39.76, 0.012], [64.08, 0.008], [67.04, 0], [76, 0]]),
+  starGain: track([[0, 1], [5.28, 1], [6.8, 0.7], [11.4, 0.7], [15.57, 0.75], [36.14, 0.8], [40.02, 1.6], [49.91, 5], [55.4, 36], [58.73, 60], [61.61, 130], [64, 330], [65.94, 900], [76, 1400]], { log: true }),
+  skyGain: track([[0, 1.7], [4.4, 1.5], [7, 0.6], [11.8, 0.6], [13.8, 0.8], [16, 0.6], [19.4, 0.7], [21.82, 1.6], [28.62, 2.2], [36.14, 2.2], [40.02, 3.2], [49.91, 6], [55.4, 13], [58.73, 13], [62, 9], [64.4, 8], [65.4, 14], [66.2, 34], [67, 80], [67.8, 110], [76, 110]]),
 };
 
 /** How far the camera swerves off its path to round the moon, in M: outward, along the orbit, north. */
 const swerve = { smooth: 0.06 };
 const SWERVE = [
-  track([[19.8, 0], [20.4, 0], [20.6, 0.05], [20.7, 0.185], [20.8, 0.28], [20.9, 0.28], [21.1, 0.17], [21.4, 0.04], [21.8, 0]], swerve),
-  track([[19.8, 0], [20.3, -0.06], [20.6, -0.11], [20.7, -0.18], [20.8, -0.32], [20.9, -0.46], [21.1, -0.56], [21.4, -0.42], [22.2, 0]], swerve),
-  track([[19.8, 0], [20.3, -0.08], [20.6, -0.11], [20.7, -0.07], [20.8, 0.03], [20.9, 0.11], [21.1, 0.16], [21.4, 0.12], [22.2, 0]], swerve),
+  track([[19.4, 0], [20, 0], [20.2, 0.05], [20.3, 0.185], [20.4, 0.28], [20.5, 0.28], [20.7, 0.17], [21, 0.04], [21.4, 0]], swerve),
+  track([[19.4, 0], [19.9, -0.06], [20.2, -0.11], [20.3, -0.18], [20.4, -0.32], [20.5, -0.46], [20.7, -0.56], [21, -0.42], [21.8, 0]], swerve),
+  track([[19.4, 0], [19.9, -0.08], [20.2, -0.11], [20.3, -0.07], [20.4, 0.03], [20.5, 0.11], [20.7, 0.16], [21, 0.12], [21.8, 0]], swerve),
 ];
 
 function roundMoon(shot, t) {
@@ -5091,12 +5140,12 @@ const sky = skyFrame(SKY.theta, SKY.phi, SKY.roll);
 function filmShot(t) {
   const shot = { ...BASE_SHOT, time: simTime(t), skyFrame: sky, titleFrame: titleSpot };
   for (const key of Object.keys(TRACKS)) shot[key] = TRACKS[key](t);
-  if (t > 19.8 && t < 22.2) roundMoon(shot, t);
+  if (t > 19.4 && t < 21.8) roundMoon(shot, t);
   shot.spin = Math.min(0.998, Math.max(0, shot.spin));
   shot.diskGain = t > CUES.ignition ? BASE_SHOT.diskGain * shot.diskDim : 0;
   if (t > CUES.ignition + 2.4) shot.diskFront = 0;
-  shot.moon = t > 11 && t < 21.8 ? 1 : 0;
-  shot.moonLight = BASE_SHOT.moonLight * smoothstep(CUES.ignition + 1.2, CUES.ignition + 4.2, t) * (1 - 0.6 * smoothstep(CUES.moonClosest - 0.2, CUES.moonClosest, t));
+  shot.moon = t > 11 && t < 21.4 ? 1 : 0;
+  shot.moonLight = BASE_SHOT.moonLight * smoothstep(CUES.ignition + 1.2, CUES.ignition + 4.2, t) * (1 - 0.72 * smoothstep(CUES.moonClosest - 2, CUES.moonClosest - 0.7, t)) * (1 - 0.75 * smoothstep(CUES.moonClosest - 0.4, CUES.moonClosest, t));
   shot.titleAlpha = smoothstep(CUES.title - 0.4, CUES.title + 1.2, t) * (1 - smoothstep(CUES.ignition - 0.9, CUES.ignition + 0.05, t));
   shot.fade = smoothstep(-0.4, 0.4, t) * (1 - smoothstep(CUES.black - 0.35, CUES.black, t));
   shot.flash = 0;
@@ -5108,16 +5157,19 @@ function filmShot(t) {
 /**
  * Work per displayed frame. Shots that graze the disk get a finer plasma
  * volume, because the lens is close enough to see it, and rocks that pass the
- * lens get many moments across the shutter.
+ * lens get many moments across the shutter. Next to the hole the integration
+ * step is halved, which keeps the rim of the sky window clean.
  */
 function filmQuality(shot, samples) {
   const near = shot.r < 24 && shot.r > 4;
-  const passing = shot.moon > 0 && shot.r < 27 && shot.r > 21;
+  const moon = shot.moon > 0;
+  const passing = moon && shot.r < 27 && shot.r > 21;
+  const deep = shot.r < 2.6;
   return {
-    samples: Math.round(samples * (shot.r < 2.2 ? 2 : passing ? 1.5 : 1)),
+    samples: Math.round(samples * (deep || (moon && !passing) ? 2 : passing ? 1.5 : 1)),
     moments: passing ? (shot.r < 23.7 ? 40 : shot.r < 24.8 ? 10 : 2) : 1,
-    step: 1.05,
-    maxSteps: 220,
+    step: deep ? 0.55 : 1.05,
+    maxSteps: deep ? 420 : 220,
     diskSampling: Math.abs(shot.r * Math.cos(shot.theta)) < 1.3 ? 8 : 3,
     ring: samples * 10,
     plasma: near ? [1536, 448] : [1024, 320],
@@ -5744,6 +5796,11 @@ function photonOrbitRadius(a, prograde = true) {
   return 2 * (1 + Math.cos((2 / 3) * Math.acos(prograde ? -a : a)));
 }
 
+/** Impact parameter in the equatorial plane at which light is just captured: it settles on the circular photon orbit. */
+function captureEdge(a, prograde = true) {
+  return 3 * Math.sqrt(photonOrbitRadius(a, prograde)) + (prograde ? -a : a);
+}
+
 function sphericalPhotonConstants(a, r) {
   const xi = -(r * r * r - 3 * r * r + a * a * r + a * a) / (a * (r - 1));
   const eta = (-(r ** 3) * (r ** 3 - 6 * r * r + 9 * r - 4 * a * a)) / (a * a * (r - 1) ** 2);
@@ -5866,7 +5923,7 @@ function mulberry32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-return { M_PER_RS, horizonRadius, cauchyRadius, ergosphereRadius, iscoRadius, photonOrbitRadius, sphericalPhotonConstants, criticalCurve, keplerOmega, circularOrbit, diskRedshift, zamo, orbitalSpeed, pageThorneFlux, azimuthOffset, mulberry32 };
+return { M_PER_RS, horizonRadius, cauchyRadius, ergosphereRadius, iscoRadius, photonOrbitRadius, captureEdge, sphericalPhotonConstants, criticalCurve, keplerOmega, circularOrbit, diskRedshift, zamo, orbitalSpeed, pageThorneFlux, azimuthOffset, mulberry32 };
 })();
 
 modules["src/physics/observer.js"] = (() => {
@@ -6074,6 +6131,47 @@ function blueNoise(size = 64, sigma = 1.9, seed = 3) {
 return { blueNoise };
 })();
 
+modules["src/engine/disk.js"] = (() => {
+const { circularOrbit, iscoRadius, pageThorneFlux } = modules["src/physics/kerr.js"];
+
+/** Radial contrast of the photographed disk: 1 is the exact Page-Thorne flux, lower values compress it. */
+const FLUX_CONTRAST = 1;
+/** Radial contrast of the disk's temperature: 1 is the exact effective temperature, flux ^ ¼. */
+const TEMPERATURE_CONTRAST = 2;
+const IRRADIATED_FRACTION = 0.05;
+const REFERENCE_FLUX = Math.max(...Array.from({ length: 200 }, (_, i) => pageThorneFlux(0, 6 + i * 0.1)));
+
+/**
+ * Disk state over x = r_in / r at fixed accretion rate. The flux is Page-Thorne
+ * dissipation plus inner-disk light reprocessed by the outer disk (∝ η / r²),
+ * in units of the Schwarzschild peak. Red holds the photographed brightness,
+ * flux ^ FLUX_CONTRAST; green the temperature, flux ^ (¼ TEMPERATURE_CONTRAST).
+ */
+function fluxTable(a, size) {
+  const rin = iscoRadius(a);
+  const efficiency = 1 - circularOrbit(a, rin).energy;
+  const data = new Float32Array(size * 4);
+  for (let i = 0; i < size; i++) {
+    const x = Math.max(i / (size - 1), 1e-3);
+    const r = rin / x;
+    const flux = pageThorneFlux(a, r) + (IRRADIATED_FRACTION * efficiency) / (r * r);
+    const edge = Math.min(1, (1 - x) * 18);
+    data[i * 4] = (flux / REFERENCE_FLUX) ** FLUX_CONTRAST * edge;
+    data[i * 4 + 1] = Math.max(flux / REFERENCE_FLUX, 1e-6) ** (0.25 * TEMPERATURE_CONTRAST);
+    data[i * 4 + 3] = 1;
+  }
+  return data;
+}
+
+let known = { a: null, peak: 1 };
+/** Hottest gas of the disk at spin a, as a multiple of the shot's disk temperature. */
+function gasPeak(a) {
+  if (known.a !== a) known = { a, peak: Math.max(...fluxTable(a, 256).filter((_, i) => i % 4 === 1)) };
+  return known.peak;
+}
+return { FLUX_CONTRAST, TEMPERATURE_CONTRAST, fluxTable, gasPeak };
+})();
+
 modules["src/engine/shaders/common.js"] = (() => {
 const FULLSCREEN_VERTEX = /* glsl */ `
 precision highp float;
@@ -6170,15 +6268,17 @@ float numeralD(vec2 q, int k) {
   if (k == 13) return segD(q, vec2(0.0, -0.5), vec2(0.0, 0.5));
   return min(segD(q, vec2(-0.32, -0.5), vec2(-0.32, 0.5)), min(segD(q, vec2(-0.32, 0.5), vec2(0.32, -0.5)), segD(q, vec2(0.32, -0.5), vec2(0.32, 0.5))));
 }
-/** Distance to the text SPIN 0.000 centred on the origin, with cap height 1. */
-float readoutD(vec2 p, int thousandths) {
-  float d = min(numeralD(p - vec2(-4.10, 0.0), 11), numeralD(p - vec2(-3.02, 0.0), 12));
-  d = min(d, min(numeralD(p - vec2(-2.26, 0.0), 13), numeralD(p - vec2(-1.42, 0.0), 14)));
-  d = min(d, numeralD(p - vec2(0.62, 0.0), thousandths / 1000));
-  d = min(d, numeralD(p - vec2(1.20, 0.0), 10));
-  d = min(d, numeralD(p - vec2(1.80, 0.0), thousandths / 100 % 10));
-  d = min(d, numeralD(p - vec2(2.80, 0.0), thousandths / 10 % 10));
-  return min(d, numeralD(p - vec2(3.80, 0.0), thousandths % 10));
+/** Distance to the text SPIN 00.0 % centred on the origin, with cap height 1; the leading zero is left out. */
+float readoutD(vec2 p, int tenths) {
+  float d = min(numeralD(p - vec2(-4.35, 0.0), 11), numeralD(p - vec2(-3.27, 0.0), 12));
+  d = min(d, min(numeralD(p - vec2(-2.51, 0.0), 13), numeralD(p - vec2(-1.67, 0.0), 14)));
+  if (tenths >= 100) d = min(d, numeralD(p - vec2(0.35, 0.0), tenths / 100 % 10));
+  d = min(d, numeralD(p - vec2(1.32, 0.0), tenths / 10 % 10));
+  d = min(d, numeralD(p - vec2(1.95, 0.0), 10) - 0.025);
+  d = min(d, numeralD(p - vec2(2.58, 0.0), tenths % 10));
+  vec2 q = p - vec2(4.05, 0.0);
+  d = min(d, segD(q, vec2(-0.27, -0.5), vec2(0.27, 0.5)));
+  return min(d, min(abs(length(q - vec2(-0.33, 0.29)) - 0.19), abs(length(q - vec2(0.33, -0.29)) - 0.19)));
 }
 `;
 return { FULLSCREEN_VERTEX, HEADER, HASH, LETTERS, NUMERALS };
@@ -6443,6 +6543,7 @@ uniform sampler2D uForeDepth;
 uniform sampler2D uForeGlow;
 uniform float uForeDefaultDepth;
 uniform bool uForeAveraged;
+uniform bool uForeDiagram;
 
 uniform int uDebug;
 uniform float uWeight;
@@ -6605,6 +6706,8 @@ vec3 sky(vec3 world, vec3 dx, vec3 dy, vec2 screen, float shift, bool clean) {
     float crowd = smoothstep(0.02, 0.55, dot(galaxy.rgb, vec3(0.3, 0.5, 0.2)));
     float rich = 0.10 + 0.9 * crowd;
     vec3 stars = starLayer(d, gx, gy, motion, 11.0, 0.16, 7, 0.60, shift, galaxy.a) * 6.0;
+    float packed = smoothstep(0.004, 0.014, spread);
+    if (packed > 0.0) stars += starLayer(d, gx, gy, motion, 21.0, 0.34, 9, 0.46, shift, galaxy.a) * 2.6 * packed;
     stars += starLayer(d, gx, gy, motion, 31.0, 0.05 + 0.10 * crowd, 1, 0.55, shift, galaxy.a) * 3.4;
     stars += starLayer(d, gx, gy, motion, 83.0, 0.09 + 0.40 * crowd, 2, 0.46, shift, galaxy.a) * 1.1;
     stars += starLayer(d, gx, gy, motion, 171.0, 0.26 + 0.6 * crowd, 3, 0.42, shift, galaxy.a) * 0.42;
@@ -6827,7 +6930,7 @@ void main() {
     }
     if (vn.w > 0.0 && yn.w > uCaptureU) {
       captured = true;
-      if (forePending && distance(yn.xyz / yn.w, eye) > foreDepth) {
+      if (forePending && (uForeDiagram || distance(yn.xyz / yn.w, eye) > foreDepth)) {
         light += through * fore.rgb;
         through *= 1.0 - fore.a;
       }
@@ -7027,10 +7130,11 @@ return { RESOLVE, COPY, DOWNSAMPLE, UPSAMPLE, STREAK, FINISH };
 
 modules["src/engine/engine.js"] = (() => {
 const { blackbodyTable } = modules["src/physics/blackbody.js"];
-const { azimuthOffset, circularOrbit, horizonRadius, iscoRadius, pageThorneFlux, photonOrbitRadius } = modules["src/physics/kerr.js"];
+const { azimuthOffset, horizonRadius, iscoRadius, photonOrbitRadius } = modules["src/physics/kerr.js"];
 const { criticalDirections } = modules["src/physics/critical.js"];
 const { cameraLegs, observerRates } = modules["src/physics/observer.js"];
 const { blueNoise } = modules["src/engine/blue-noise.js"];
+const { fluxTable } = modules["src/engine/disk.js"];
 const { GALAXY_FACE, NOISE_SLICE, PLASMA_LAYER } = modules["src/engine/shaders/bake.js"];
 const { FULLSCREEN_VERTEX } = modules["src/engine/shaders/common.js"];
 const { GEODESIC } = modules["src/engine/shaders/geodesic.js"];
@@ -7074,35 +7178,6 @@ function orientation({ yaw = 0, pitch = 0, roll = 0 }) {
     right: right0.map((v, i) => cr * v + sr * up0[i]),
     up: up0.map((v, i) => cr * v - sr * right0[i]),
   };
-}
-
-/** Radial contrast of the photographed disk: 1 is the exact Page-Thorne flux, lower values compress it. */
-const FLUX_CONTRAST = 1;
-/** Radial contrast of the disk's temperature: 1 is the exact effective temperature, flux ^ ¼. */
-const TEMPERATURE_CONTRAST = 2;
-const IRRADIATED_FRACTION = 0.05;
-const REFERENCE_FLUX = Math.max(...Array.from({ length: 200 }, (_, i) => pageThorneFlux(0, 6 + i * 0.1)));
-
-/**
- * Disk state over x = r_in / r at fixed accretion rate. The flux is Page-Thorne
- * dissipation plus inner-disk light reprocessed by the outer disk (∝ η / r²),
- * in units of the Schwarzschild peak. Red holds the photographed brightness,
- * flux ^ FLUX_CONTRAST; green the uncompressed effective temperature, flux ^ ¼.
- */
-function fluxTable(a, size) {
-  const rin = iscoRadius(a);
-  const efficiency = 1 - circularOrbit(a, rin).energy;
-  const data = new Float32Array(size * 4);
-  for (let i = 0; i < size; i++) {
-    const x = Math.max(i / (size - 1), 1e-3);
-    const r = rin / x;
-    const flux = pageThorneFlux(a, r) + (IRRADIATED_FRACTION * efficiency) / (r * r);
-    const edge = Math.min(1, (1 - x) * 18);
-    data[i * 4] = (flux / REFERENCE_FLUX) ** FLUX_CONTRAST * edge;
-    data[i * 4 + 1] = Math.max(flux / REFERENCE_FLUX, 1e-6) ** (0.25 * TEMPERATURE_CONTRAST);
-    data[i * 4 + 3] = 1;
-  }
-  return data;
 }
 
 function halton(index, base) {
@@ -7199,6 +7274,7 @@ class Engine {
         uForeDepth: null,
         uForeGlow: null,
         uForeAveraged: false,
+        uForeDiagram: false,
         uForeDefaultDepth: 1e6,
         uExposure: 1,
         uDebug: 0,
@@ -7527,6 +7603,7 @@ class Engine {
       u.uForeDepth.value = fore.distance;
       u.uForeGlow.value = fore.glow;
       u.uForeAveraged.value = fore.averaged;
+      u.uForeDiagram.value = shot.rayClock !== undefined;
       u.uForeDefaultDepth.value = fore.defaultDistance;
     }
     if (this.band < 1 && !ring) {
@@ -7813,7 +7890,7 @@ class Engine {
     return { w, h, data };
   }
 }
-return { orientation, FLUX_CONTRAST, TEMPERATURE_CONTRAST, fluxTable, Engine };
+return { orientation, Engine };
 })();
 
 modules["src/physics/geodesic.js"] = (() => {
@@ -7925,6 +8002,21 @@ function stepLength(p, quality = 1) {
   const t = Math.min(Math.max((p.y[3] - 0.02) / 0.18, 0), 1);
   const angle = STEP_FAR + (STEP_NEAR - STEP_FAR) * t * t * (3 - 2 * t);
   return (quality * angle) / Math.sqrt(p.K + RADIAL_STIFFNESS * p.E * p.E);
+}
+
+/**
+ * Width of a thin light bundle after the step p → next, per radian at the camera.
+ * Geodesic deviation ξ″ = 3 C Σ^(−5/2) ξ along the affine parameter (dλ = Σ ds),
+ * the stretching eigenvalue of the Kerr tidal field for a null ray. The geodesic
+ * shader integrates the same two lines. Start from { width: 0, rate: 1 }.
+ */
+function widenBundle({ width, rate }, p, next, h) {
+  const a2 = p.a * p.a;
+  const travel = 0.5 * h * (1 / (p.y[3] * next.y[3]) + a2 * p.y[2] * next.y[2]);
+  const middle = 4 / (p.y[3] + next.y[3]) ** 2 + (a2 * (p.y[2] + next.y[2]) ** 2) / 4;
+  const half = width + travel * rate;
+  const turned = rate + (h * 3 * p.C * half) / middle ** 1.5;
+  return { width: half + travel * turned, rate: turned };
 }
 
 /** Relative violation of the first integrals (dn/ds)² = K + a²E² n_z² and (du/ds)² = U(u). */
@@ -8049,7 +8141,7 @@ function connectNull({ a, r, theta }, legs, target, guess) {
   }
   return best;
 }
-return { photonFromFrame, photonFromInfinity, dragRates, nystromStep, STEP_FAR, STEP_NEAR, RADIAL_STIFFNESS, stepLength, nullResidual, pointDirection, tracePhoton, drawingPoint, connectNull };
+return { photonFromFrame, photonFromInfinity, dragRates, nystromStep, STEP_FAR, STEP_NEAR, RADIAL_STIFFNESS, stepLength, widenBundle, nullResidual, pointDirection, tracePhoton, drawingPoint, connectNull };
 })();
 
 modules["src/film/shot.js"] = (() => {
@@ -8142,7 +8234,7 @@ const BASE_SHOT = {
   cardSize: 0.075,
   cardOffset: 0,
   readoutAlpha: 0,
-  readoutSize: 0.026,
+  readoutSize: 0.030,
   readoutSide: 0,
   readoutLift: 0,
   moon: 0,
@@ -8753,10 +8845,10 @@ const {
 
 const add = (p, q, s = 1) => p.map((v, i) => v + s * q[i]);
 
-/** Flat drawing frame of a camera at azimuth 0: eye position and view axes. */
 /** The vapour is soft, so within one light sample only every so many moments march it again. */
 const VAPOUR_STRIDE = 5;
 
+/** Flat drawing frame of a camera at azimuth 0: eye position and view axes. */
 function drawingCamera({ observer, orientation }) {
   const { r, theta } = observer;
   const s = Math.sin(theta);
@@ -9100,29 +9192,29 @@ const SHUTTER = 0.4;
 
 const CHAPTERS = [
   { id: 'approach', at: 0, numeral: 'I', title: 'Quiet Approach' },
-  { id: 'scale', at: 13, numeral: 'II', title: 'Scale and Velocity' },
-  { id: 'frame', at: 31, numeral: 'III', title: 'Frame Dragging' },
-  { id: 'plunge', at: 52, numeral: 'IV', title: 'The Plunge' },
-  { id: 'end', at: 69.6, numeral: '', title: 'End' },
+  { id: 'scale', at: 13.4, numeral: 'II', title: 'Scale and Velocity' },
+  { id: 'frame', at: 30.4, numeral: 'III', title: 'Frame Dragging' },
+  { id: 'plunge', at: 50.6, numeral: 'IV', title: 'The Plunge' },
+  { id: 'end', at: 68.7, numeral: '', title: 'End' },
 ];
 
 /** Moments that the picture and the score share, in seconds. */
 const CUES = {
   ringCloses: 3.2,
-  title: 5.6,
-  titleFolds: 8.8,
-  ignition: 11.2,
-  moonClosest: 20.8,
-  diskSkim: 25.6,
-  eye: 34.9,
-  spinStart: 36,
-  spinEnd: 43.6,
-  ringSkim: 49.7,
-  dark: 54.4,
-  turnOutward: 55.2,
-  horizon: 68.4,
-  black: 69,
-  card: 70.4,
+  title: 5.8,
+  titleFolds: 9.2,
+  ignition: 11.6,
+  moonClosest: 20.4,
+  diskSkim: 24.8,
+  eye: 34.8,
+  spinStart: 35.9,
+  spinEnd: 41.4,
+  ringSkim: 48,
+  dark: 52.8,
+  turnOutward: 54,
+  horizon: 67.6,
+  black: 68.2,
+  card: 69.2,
 };
 
 const simTime = (t) => 120 + SIM_RATE * t;
@@ -9135,38 +9227,38 @@ const EQUATOR = Math.PI / 2;
 const above = (r, height) => Math.acos(height / r);
 
 const TRACKS = {
-  r: track([[0, 86], [3.2, 80], [7, 66], [10.8, 52], [13.9, 40], [16.7, 31], [18.8, 26], [20.2, 24.05], [20.8, 23.6], [21.3, 22.2], [22, 19.4], [23, 16.4], [24.08, 14], [25.52, 12], [27.6, 9.4], [28.95, 8.6], [30.6, 9.8], [33.13, 13.8], [35.63, 16], [41.6, 15.7], [43.4, 15.2], [45.8, 14.2], [48.3, 11.6], [49.9, 8.4], [51.7, 6.2], [53.2, 4.2], [54.4, 2.7], [55.4, 2.2], [56.8, 1.95], [60.17, 1.62], [64.23, 1.26], [67, 1.078], [68.4, 1.06335], [76, 1.06335]], { log: true, ...cam }),
-  theta: track([[0, 1.48], [3.2, EQUATOR - 0.06], [5.6, 1.45], [8.4, 1.453], [10.7, 1.548], [12.8, 1.50], [14.54, 1.462], [17.1, 1.478], [19.2, 1.548], [20.8, above(23.6, 0.06)], [21.3, above(22.2, 0.35)], [22, above(19.4, 0.9)], [23, above(16.4, 0.95)], [24.08, above(14, 0.85)], [25.52, above(12, 0.72)], [27.6, above(9.4, 0.72)], [28.95, above(8.6, 1.15)], [30.6, 1.36], [32.45, 1.13], [34.23, 0.78], [35.71, 0.42], [36.67, 0.34], [41, 0.34], [43, 0.74], [45, 1.24], [47.7, 1.39], [49.9, 1.39], [51.7, 1.33], [53.2, 1.16], [54.4, 0.88], [55.4, 0.72], [58.63, 0.46], [63.07, 0.24], [68.4, 0.1]], cam),
-  phi: track([[0, -0.21], [2.6, -0.014], [3.4, 0.004], [4.4, 0.03], [7.2, 0.74], [8.8, 0.84], [10.7, 0.85], [13, moonAt(13, 0.21)], [15.5, moonAt(15.5, 0.10)], [17.5, moonAt(17.5, 0.045)], [19.3, moonAt(19.3, 0.03)], [20.8, moonAt(20.8, 0)], [21.6, moonAt(21.6, -0.03)], [23.2, 0.80], [25.44, 0.34], [27.6, -0.20], [30.6, -0.86], [32.79, -1.02], [38.67, -1.08], [44.27, -1.0], [49.67, -0.86], [54.97, -0.7], [67.93, -0.3]], cam),
-  yaw: track([[0, -0.24], [3.2, 0], [10.7, 0], [13.5, 0.10], [15.5, 0.20], [17.9, 0.16], [20.4, 0], [23.6, 0], [25.68, -0.08], [28.4, -0.20], [30.6, -0.22], [32.96, 0], [41.8, 0], [43.84, 0.04], [45.8, 0.05], [48.3, -0.14], [49.9, -0.34], [51.1, -0.34], [52.64, -0.06], [53.8, 0.30], [54.7, 0.36], [55.7, 0.16], [57, 0]], cam),
-  pitch: track([[0, -0.12], [3.2, 0], [4.6, 0], [6.4, 0.055], [9.4, 0.05], [11.4, 0], [20.4, 0], [23.1, -0.09], [26, -0.13], [28.4, -0.13], [31.95, 0], [47.44, 0], [49.67, -0.02], [51.7, 0], [54.4, 0], [55.1, 0.42], [55.95, 1.5], [57.1, 2.6], [58.4, Math.PI], [76, Math.PI]], cam),
-  roll: track([[0, 0.62], [3.2, 0.52], [6.4, 0], [19.8, 0], [21.95, -0.06], [24.4, -0.16], [27.6, -0.20], [30.23, -0.10], [32.79, 0], [36.67, 0.24], [40, 0.28], [41.8, 0.28], [43.62, 0.12], [45.58, 0], [48.3, -0.08], [50.7, -0.18], [54.25, 0]], cam),
-  fov: track([[0, 27], [4.4, 27.5], [7.4, 44], [10.7, 42], [13.9, 37], [17.9, 40], [20.8, 46], [21.95, 60], [23.28, 68], [25.52, 70], [27.6, 67], [30.23, 58], [33.13, 48], [37.33, 46], [41.6, 46], [43.62, 51], [47.01, 51], [48.53, 40], [50.1, 27], [51.1, 27], [53.2, 54], [54.54, 62], [55.71, 74], [58.63, 88], [63.07, 92], [67.47, 104], [68.6, 116], [76, 116]], cam),
-  spin: track([[0, 0], [CUES.spinStart, 0], [37.6, 0.42], [39.3, 0.80], [41.4, 0.95], [CUES.spinEnd, 0.998], [76, 0.998]], cam),
+  r: track([[0, 86], [3.2, 80], [7.4, 66], [11.2, 52], [14.23, 40], [16.57, 31], [18.4, 26], [19.8, 24.05], [20.4, 23.6], [20.9, 22.2], [21.6, 19.4], [22.3, 16.4], [23.33, 14], [24.7, 12], [26.79, 9.4], [28.21, 8.6], [30.04, 9.8], [32.84, 13.8], [35.53, 16], [39.95, 15.7], [41.26, 15.2], [43.55, 14.2], [46.08, 11.6], [47.88, 8.4], [49.91, 6.2], [51.6, 4.2], [52.8, 2.7], [54.3, 2.2], [55.84, 1.95], [58.73, 1.62], [62.65, 1.26], [65.94, 1.078], [67.6, 1.06335], [76, 1.06335]], { log: true, ...cam }),
+  theta: track([[0, 1.48], [3.2, EQUATOR - 0.06], [5.84, 1.45], [8.8, 1.453], [11.1, 1.548], [13.2, 1.50], [14.77, 1.462], [16.9, 1.478], [18.8, 1.548], [20.4, above(23.6, 0.06)], [20.9, above(22.2, 0.5)], [21.5, above(19.8, 1.8)], [22.4, above(16.2, 1.5)], [23.4, above(13.9, 0.95)], [24.7, above(12, 0.72)], [26.79, above(9.4, 0.72)], [28.21, above(8.6, 1.15)], [30.04, 1.36], [32.09, 1.13], [34.06, 0.78], [35.61, 0.42], [36.38, 0.34], [39.52, 0.34], [40.97, 0.74], [42.77, 1.24], [45.4, 1.39], [47.88, 1.39], [49.91, 1.33], [51.6, 1.16], [52.8, 0.88], [54.3, 0.72], [57.49, 0.46], [61.28, 0.24], [67.6, 0.1]], cam),
+  phi: track([[0, -0.21], [2.6, -0.014], [3.4, 0.004], [4.4, 0.03], [7.6, 0.74], [9.2, 0.84], [11.1, 0.85], [13.4, moonAt(13.4, 0.21)], [15.57, moonAt(15.57, 0.10)], [17.23, moonAt(17.23, 0.045)], [18.9, moonAt(18.9, 0.03)], [20.4, moonAt(20.4, 0)], [21.2, moonAt(21.2, -0.03)], [22.49, 0.80], [24.62, 0.34], [26.79, -0.20], [30.04, -0.86], [32.46, -1.02], [37.83, -1.08], [42.05, -1.0], [47.62, -0.86], [53.66, -0.7], [67.04, -0.3]], cam),
+  yaw: track([[0, -0.24], [3.2, 0], [11.1, 0], [13.9, 0.10], [15.57, 0.20], [17.57, 0.16], [20, 0], [22.87, 0], [24.86, -0.08], [27.6, -0.20], [30.04, -0.22], [32.65, 0], [40.1, 0], [41.63, 0.04], [43.55, 0.05], [46.08, -0.14], [47.88, -0.34], [49.23, -0.34], [50.97, -0.06], [52, 0.34], [52.9, 0.72], [53.7, 0.74], [54.7, 0.32], [55.9, 0]], cam),
+  pitch: track([[0, -0.12], [3.2, 0], [4.6, 0], [6.8, 0.055], [9.8, 0.05], [11.8, 0], [20, 0], [22.4, -0.09], [25.18, -0.13], [27.6, -0.13], [31.53, 0], [45.15, 0], [47.62, -0.02], [49.91, 0], [53.2, 0], [53.95, 0.34], [54.95, 1.5], [56.17, 2.6], [57.3, Math.PI], [76, Math.PI]], cam),
+  roll: track([[0, 0.62], [3.2, 0.52], [6.8, 0], [19.4, 0], [21.55, -0.06], [23.63, -0.16], [26.79, -0.20], [29.63, -0.10], [32.46, 0], [36.38, 0.24], [38.79, 0.28], [40.1, 0.28], [41.42, 0.12], [43.33, 0], [46.08, -0.08], [48.78, -0.18], [52.65, 0]], cam),
+  fov: track([[0, 27], [4.4, 27.5], [7.8, 44], [11.1, 42], [14.23, 37], [17.57, 40], [20.4, 46], [21.55, 60], [22.57, 68], [24.7, 70], [26.79, 67], [29.63, 58], [32.84, 48], [36.86, 46], [39.95, 46], [41.42, 51], [44.73, 51], [46.34, 40], [48.11, 27], [49.23, 27], [51.6, 54], [53.01, 62], [54.64, 74], [57.49, 88], [61.28, 92], [66.5, 104], [67.8, 116], [76, 116]], cam),
+  spin: track([[0, 0], [CUES.spinStart, 0], [37.06, 0.42], [38.29, 0.80], [39.81, 0.95], [CUES.spinEnd, 0.998], [76, 0.998]], cam),
   hover: track([[0, 1], [76, 1]]),
   diskFront: track([[0, 6], [CUES.ignition, 6], [CUES.ignition + 0.9, 7], [CUES.ignition + 2.4, 22], [76, 22]], { log: true }),
   diskFrontGain: track([[0, 5], [CUES.ignition, 5], [CUES.ignition + 1.5, 2.2], [CUES.ignition + 2.4, 0], [76, 0]]),
-  diskTemperature: track([[0, 1760], [17.9, 1760], [21.18, 1180], [25.2, 980], [28.4, 900], [31.95, 1160], [36, 1280], [38.67, 840], [41, 610], [48.53, 340], [53.88, 340], [56.92, 480], [61.33, 480], [66.73, 330], [76, 330]]),
-  diskDim: track([[0, 1], [55, 1], [58, 0.55], [62.47, 0.45], [66.2, 0.11], [76, 0.11]], { log: true }),
-  diskOpacity: track([[0, 16], [20.3, 16], [20.8, 40], [21.6, 75], [26, 60], [29, 40], [76, 40]]),
-  diskTurbulence: track([[0, 0.85], [31, 0.85], [34, 0.68], [42, 0.62], [45.5, 0.72], [52, 0.85], [76, 0.85]]),
+  diskTemperature: track([[0, 1760], [17.57, 1760], [20.78, 1380], [22.4, 1260], [24.8, 980], [27.6, 900], [31.53, 1160], [35.9, 1280], [37.83, 840], [39.52, 610], [46.34, 340], [52.28, 340], [55.97, 480], [59.66, 480], [65.62, 330], [76, 330]]),
+  diskDim: track([[0, 1], [53.7, 1], [56.98, 0.55], [60.58, 0.45], [64, 0.13], [65.2, 0.05], [66, 0.011], [66.7, 0.0022], [67.3, 0.0005], [76, 0.0005]], { log: true }),
+  diskOpacity: track([[0, 16], [19.9, 16], [20.4, 60], [20.9, 190], [22.4, 170], [25.18, 70], [28.26, 40], [76, 40]]),
+  diskTurbulence: track([[0, 0.85], [30.48, 0.85], [33.8, 0.68], [40.24, 0.62], [43.25, 0.72], [50.25, 0.85], [76, 0.85]]),
   diskOuter: track([[0, 18], [76, 18]]),
-  exposure: track([[0, 1.0], [5, 0.9], [7, 0.8], [11, 0.8], [12.2, 1.3], [13.9, 1.1], [17.9, 1.0], [20.6, 0.55], [21.95, 0.33], [23.28, 0.26], [25.52, 0.26], [27.12, 0.25], [28.77, 0.16], [32.79, 0.22], [36, 0.27], [38.33, 0.17], [41, 0.072], [43.2, 0.048], [45.8, 0.033], [48.99, 0.0095], [50.7, 0.0056], [53.2, 0.0062], [54.54, 0.0075], [56.02, 0.0075], [58.63, 0.0052], [63.07, 0.0022], [65.68, 0.0008], [67, 0.00026], [67.7, 0.00016], [68.3, 0.00022], [68.8, 0.0004], [76, 0.0004]], { log: true, smooth: 0.12 }),
-  bloom: track([[0, 1], [36, 1], [41.33, 0.6], [63.07, 0.5], [76, 0.8]], { log: true }),
-  readoutSide: track([[0, 0], [37.33, 0], [39.33, -0.05], [41.7, -0.08], [76, -0.08]]),
-  readoutLift: track([[0, 0], [37.33, 0], [39.33, 0.07], [41.7, 0.12], [76, 0.12]]),
-  veil: track([[0, 0.7], [11, 0.7], [13.9, 1.1], [18.8, 1.0], [22.72, 0.7], [36, 0.6], [41.33, 0.3], [59.65, 0.2], [76, 0.3]], { log: true }),
-  streak: track([[0, 0.05], [36, 0.05], [41.33, 0.012], [65.43, 0.008], [67.93, 0], [76, 0]]),
-  starGain: track([[0, 1], [5.2, 1], [6.4, 0.7], [11, 0.7], [15.5, 0.75], [36.33, 0.8], [41.7, 1.6], [51.7, 5], [56.4, 36], [60.17, 60], [63.35, 130], [66, 320], [76, 320]], { log: true }),
-  skyGain: track([[0, 1.7], [4.4, 1.5], [6.6, 0.6], [11.4, 0.6], [14.38, 0.95], [19.8, 0.95], [22.24, 1.8], [29.32, 2.2], [36.33, 2.2], [41.7, 3.2], [51.7, 6], [56.4, 13], [60.17, 14], [66, 16], [76, 16]]),
+  exposure: track([[0, 1.0], [5, 0.9], [7.4, 0.8], [11.4, 0.8], [12.6, 1.3], [14.23, 1.1], [17.57, 1.0], [20.2, 0.62], [21.55, 0.5], [22.57, 0.36], [24.7, 0.27], [26.31, 0.25], [28.01, 0.16], [32.46, 0.22], [35.9, 0.27], [37.59, 0.17], [39.52, 0.072], [41.11, 0.048], [43.55, 0.033], [46.85, 0.0095], [48.78, 0.0056], [51.6, 0.0062], [53.01, 0.0075], [54.98, 0.0075], [57.49, 0.0052], [61.28, 0.0020], [64.37, 0.00052], [65.94, 0.000105], [66.77, 0.000045], [67.48, 0.000035], [76, 0.000035]], { log: true, smooth: 0.12 }),
+  bloom: track([[0, 1], [35.9, 1], [39.76, 0.6], [61.28, 0.5], [76, 0.8]], { log: true }),
+  readoutSide: track([[0, 0], [36.86, 0], [38.31, -0.05], [40.02, -0.08], [76, -0.08]]),
+  readoutLift: track([[0, 0], [36.86, 0], [38.31, 0.07], [40.02, 0.12], [76, 0.12]]),
+  veil: track([[0, 0.7], [11.4, 0.7], [14.23, 1.1], [18.4, 1.0], [22.12, 0.7], [35.9, 0.6], [39.76, 0.3], [58.31, 0.2], [76, 0.3]], { log: true }),
+  streak: track([[0, 0.05], [35.9, 0.05], [39.76, 0.012], [64.08, 0.008], [67.04, 0], [76, 0]]),
+  starGain: track([[0, 1], [5.28, 1], [6.8, 0.7], [11.4, 0.7], [15.57, 0.75], [36.14, 0.8], [40.02, 1.6], [49.91, 5], [55.4, 36], [58.73, 60], [61.61, 130], [64, 330], [65.94, 900], [76, 1400]], { log: true }),
+  skyGain: track([[0, 1.7], [4.4, 1.5], [7, 0.6], [11.8, 0.6], [13.8, 0.8], [16, 0.6], [19.4, 0.7], [21.82, 1.6], [28.62, 2.2], [36.14, 2.2], [40.02, 3.2], [49.91, 6], [55.4, 13], [58.73, 13], [62, 9], [64.4, 8], [65.4, 14], [66.2, 34], [67, 80], [67.8, 110], [76, 110]]),
 };
 
 /** How far the camera swerves off its path to round the moon, in M: outward, along the orbit, north. */
 const swerve = { smooth: 0.06 };
 const SWERVE = [
-  track([[19.8, 0], [20.4, 0], [20.6, 0.05], [20.7, 0.185], [20.8, 0.28], [20.9, 0.28], [21.1, 0.17], [21.4, 0.04], [21.8, 0]], swerve),
-  track([[19.8, 0], [20.3, -0.06], [20.6, -0.11], [20.7, -0.18], [20.8, -0.32], [20.9, -0.46], [21.1, -0.56], [21.4, -0.42], [22.2, 0]], swerve),
-  track([[19.8, 0], [20.3, -0.08], [20.6, -0.11], [20.7, -0.07], [20.8, 0.03], [20.9, 0.11], [21.1, 0.16], [21.4, 0.12], [22.2, 0]], swerve),
+  track([[19.4, 0], [20, 0], [20.2, 0.05], [20.3, 0.185], [20.4, 0.28], [20.5, 0.28], [20.7, 0.17], [21, 0.04], [21.4, 0]], swerve),
+  track([[19.4, 0], [19.9, -0.06], [20.2, -0.11], [20.3, -0.18], [20.4, -0.32], [20.5, -0.46], [20.7, -0.56], [21, -0.42], [21.8, 0]], swerve),
+  track([[19.4, 0], [19.9, -0.08], [20.2, -0.11], [20.3, -0.07], [20.4, 0.03], [20.5, 0.11], [20.7, 0.16], [21, 0.12], [21.8, 0]], swerve),
 ];
 
 function roundMoon(shot, t) {
@@ -9189,12 +9281,12 @@ const sky = skyFrame(SKY.theta, SKY.phi, SKY.roll);
 function filmShot(t) {
   const shot = { ...BASE_SHOT, time: simTime(t), skyFrame: sky, titleFrame: titleSpot };
   for (const key of Object.keys(TRACKS)) shot[key] = TRACKS[key](t);
-  if (t > 19.8 && t < 22.2) roundMoon(shot, t);
+  if (t > 19.4 && t < 21.8) roundMoon(shot, t);
   shot.spin = Math.min(0.998, Math.max(0, shot.spin));
   shot.diskGain = t > CUES.ignition ? BASE_SHOT.diskGain * shot.diskDim : 0;
   if (t > CUES.ignition + 2.4) shot.diskFront = 0;
-  shot.moon = t > 11 && t < 21.8 ? 1 : 0;
-  shot.moonLight = BASE_SHOT.moonLight * smoothstep(CUES.ignition + 1.2, CUES.ignition + 4.2, t) * (1 - 0.6 * smoothstep(CUES.moonClosest - 0.2, CUES.moonClosest, t));
+  shot.moon = t > 11 && t < 21.4 ? 1 : 0;
+  shot.moonLight = BASE_SHOT.moonLight * smoothstep(CUES.ignition + 1.2, CUES.ignition + 4.2, t) * (1 - 0.72 * smoothstep(CUES.moonClosest - 2, CUES.moonClosest - 0.7, t)) * (1 - 0.75 * smoothstep(CUES.moonClosest - 0.4, CUES.moonClosest, t));
   shot.titleAlpha = smoothstep(CUES.title - 0.4, CUES.title + 1.2, t) * (1 - smoothstep(CUES.ignition - 0.9, CUES.ignition + 0.05, t));
   shot.fade = smoothstep(-0.4, 0.4, t) * (1 - smoothstep(CUES.black - 0.35, CUES.black, t));
   shot.flash = 0;
@@ -9206,16 +9298,19 @@ function filmShot(t) {
 /**
  * Work per displayed frame. Shots that graze the disk get a finer plasma
  * volume, because the lens is close enough to see it, and rocks that pass the
- * lens get many moments across the shutter.
+ * lens get many moments across the shutter. Next to the hole the integration
+ * step is halved, which keeps the rim of the sky window clean.
  */
 function filmQuality(shot, samples) {
   const near = shot.r < 24 && shot.r > 4;
-  const passing = shot.moon > 0 && shot.r < 27 && shot.r > 21;
+  const moon = shot.moon > 0;
+  const passing = moon && shot.r < 27 && shot.r > 21;
+  const deep = shot.r < 2.6;
   return {
-    samples: Math.round(samples * (shot.r < 2.2 ? 2 : passing ? 1.5 : 1)),
+    samples: Math.round(samples * (deep || (moon && !passing) ? 2 : passing ? 1.5 : 1)),
     moments: passing ? (shot.r < 23.7 ? 40 : shot.r < 24.8 ? 10 : 2) : 1,
-    step: 1.05,
-    maxSteps: 220,
+    step: deep ? 0.55 : 1.05,
+    maxSteps: deep ? 420 : 220,
     diskSampling: Math.abs(shot.r * Math.cos(shot.theta)) < 1.3 ? 8 : 3,
     ring: samples * 10,
     plasma: near ? [1536, 448] : [1024, 320],
@@ -9836,6 +9931,16 @@ const { RAY_FRAGMENT, RAY_VERTEX, SHELL_FRAGMENT, SHELL_VERTEX } = modules["src/
 const RAY_KINDS = { escaped: 0, captured: 1, orbited: 2 };
 const TAU = 2 * Math.PI;
 
+/** The point at distance reach from the origin on the straight line from p (inside) to q (outside). */
+function cutAt(p, q, reach) {
+  const d = q.map((v, i) => v - p[i]);
+  const dd = d.reduce((sum, v) => sum + v * v, 0);
+  const pd = p.reduce((sum, v, i) => sum + v * d[i], 0);
+  const pp = p.reduce((sum, v) => sum + v * v, 0);
+  const t = (-pd + Math.sqrt(Math.max(pd * pd - dd * (pp - reach * reach), 0))) / dd;
+  return p.map((v, i) => v + t * d[i]);
+}
+
 /**
  * One light ray launched forward in time from a drawing-space point.
  * The integrator runs photons backwards; Kerr is unchanged by reversing t and φ
@@ -9873,7 +9978,8 @@ function launchRay(a, from, heading, { reach = 60, quality = 0.22 } = {}) {
       const n = [s * Math.cos(at), s * Math.sin(at), p.y[2]];
       swept += Math.acos(Math.min(1, Math.max(-1, n[0] * previous[0] + n[1] * previous[1] + n[2] * previous[2])));
       previous = n;
-      points.push(n.map((v) => v * Math.min(here, reach)));
+      const point = n.map((v) => v * Math.min(here, 1e5));
+      points.push(here > reach ? cutAt(points[points.length - 1], point, reach) : point);
       return here > reach;
     },
   });
@@ -9888,7 +9994,7 @@ class RayFan {
     this.visible = false;
     this.group = new THREE.Group();
     this.group.matrixAutoUpdate = false;
-    this.settings = { count: 49, centre: 0, spread: 8.5, tilt: 0.18, azimuth: 0, distance: 30 };
+    this.settings = { count: 49, centre: -5.2, spread: 1.8, tilt: 0.18, azimuth: 0, distance: 30 };
     this.tally = { escaped: 0, captured: 0, orbited: 0 };
     this.key = '';
     this.uniforms = {
@@ -10002,6 +10108,21 @@ class RayFan {
     this.wires.geometry = wires;
   }
 
+  /** Points worth naming, in view space, for the spin and camera of the last frame drawn. */
+  landmarks(a, azimuth) {
+    const prograde = photonOrbitRadius(a, true);
+    const retrograde = photonOrbitRadius(a, false);
+    const on = (radius, turn) => [radius * Math.cos(azimuth + turn), radius * Math.sin(azimuth + turn), 0];
+    const marks = [
+      { name: 'Event horizon', at: [0, 0, horizonRadius(a)] },
+      { name: 'Last stable orbit', at: on(iscoRadius(a), 4.0) },
+      { name: retrograde - prograde > 0.5 ? 'Light can circle here, with the spin' : 'Light can circle here', at: on(prograde, 2.2) },
+    ];
+    if (retrograde - prograde > 0.5) marks.push({ name: 'and here, against it', at: on(retrograde, 1.75) });
+    const point = new THREE.Vector3();
+    return marks.map(({ name, at }) => ({ name, at: point.set(...at).applyMatrix4(this.group.matrix).toArray() }));
+  }
+
   place(shot, camera, view) {
     this.rebuild(shot.spin);
     this.uniforms.uClock.value = shot.rayClock ?? 0;
@@ -10019,13 +10140,43 @@ class RayFan {
 return { RAY_KINDS, launchRay, RayFan };
 })();
 
+modules["src/ui/words.js"] = (() => {
+/** What an hour on a clock at the camera comes to on a clock far away; rate is dτ/dt. */
+function farTime(rate) {
+  if (!(rate > 0)) return 'No signal from here gets out';
+  const minutes = Math.round(60 / rate);
+  const days = minutes / 1440;
+  const far = days >= 730 ? `${Math.round(days / 365.25)} years` : days >= 2 ? `${Math.round(days)} days` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return `One hour here is ${far} far away`;
+}
+
+const VIEWS = {
+  deep: 'The arch over the dark is the far side of the disk. Its light bends up and over the hole to reach you.',
+  plane: 'Low over the gas. It glows brighter and bluer where it races toward you.',
+  polar: 'Straight down. The gas ends at the last stable orbit. Raise the spin and it creeps inward.',
+  skim: 'This close, light itself can circle the hole. The gas seems to bend up around the dark.',
+};
+
+/** One plain sentence about what the visitor is looking at. */
+function describe({ rays, inside, motion, view }) {
+  if (inside) return 'You are below the event horizon. From here every path, even for light, leads further in.';
+  if (rays) return 'Blue light escapes, red falls in, and yellow swings right round the hole. Move the aim to find the edge.';
+  if (motion === 'fall') return 'Free fall: no engine and no force. The sky stays open around you all the way down.';
+  if (motion === 'orbit') return 'Riding a circular orbit. Your speed crowds the light ahead of you and brightens it.';
+  return VIEWS[view] ?? 'The thin ring around the dark is light that has bent right round the hole before reaching you.';
+}
+return { farTime, describe };
+})();
+
 modules["src/ui/observatory.js"] = (() => {
 const { Player } = modules["src/audio/player.js"];
+const { gasPeak } = modules["src/engine/disk.js"];
 const { RayFan } = modules["src/engine/rays.js"];
-const { azimuthOffset, cauchyRadius, horizonRadius, orbitalSpeed, photonOrbitRadius, zamo } = modules["src/physics/kerr.js"];
+const { azimuthOffset, captureEdge, cauchyRadius, horizonRadius, orbitalSpeed, photonOrbitRadius, zamo } = modules["src/physics/kerr.js"];
 const { observerFrame, observerRates } = modules["src/physics/observer.js"];
 const { BASE_SHOT } = modules["src/film/shot.js"];
 const { CHAPTERS, CUES, DURATION, SHUTTER, SIM_RATE, filmShot } = modules["src/film/timeline.js"];
+const { describe, farTime } = modules["src/ui/words.js"];
 
 const FILM_ASPECT = 1920 / 804;
 const TAU = 2 * Math.PI;
@@ -10048,12 +10199,15 @@ const HERO_TIME = 16;
 const LAST_CLEAR = CUES.horizon - 5;
 
 const PRESETS = {
-  deep: { label: 'Deep field', temperature: 1760, r: 82, theta: 1.47, yaw: 0, pitch: 0, roll: 0, fov: 38 },
-  plane: { label: 'Disk plane', temperature: 1000, r: 12.2, theta: 1.485, yaw: -0.08, pitch: -0.12, roll: -0.1, fov: 58 },
-  polar: { label: 'Polar view', temperature: 1320, r: 25, theta: 0.13, yaw: 0, pitch: 0, roll: 0.2, fov: 42 },
-  skim: { label: 'Photon sphere skim', temperature: 1200, theta: 1.2, yaw: -1.12, pitch: 0.1, roll: 0.16, fov: 78 },
-  plunge: { label: 'Plunge', temperature: 1200, r: 7, theta: 0.62, yaw: 0, pitch: 0, roll: 0, fov: 74 },
+  deep: { temperature: 1760, r: 82, theta: 1.47, yaw: 0, pitch: 0, roll: 0, fov: 38 },
+  plane: { temperature: 1000, r: 12.2, theta: 1.485, yaw: -0.08, pitch: -0.12, roll: -0.1, fov: 58 },
+  polar: { temperature: 1320, r: 25, theta: 0.13, yaw: 0, pitch: 0, roll: 0.2, fov: 42 },
+  skim: { temperature: 1200, theta: 1.2, yaw: -1.12, pitch: 0.1, roll: 0.16, fov: 78 },
+  plunge: { temperature: 1200, r: 7, theta: 0.62, yaw: 0, pitch: 0, roll: 0, fov: 74 },
 };
+
+/** Where a line to each landmark label ends, in pixels from the landmark. */
+const NOTE_OFFSETS = [[-30, -150], [-150, -92], [110, -128], [170, -70]];
 
 const CAMERA_KEYS = ['theta', 'azimuth', 'yaw', 'pitch', 'roll', 'fov', 'hover', 'spin', 'time', 'diskTemperature', 'diskTurbulence', 'diskGain', 'diskOuter', 'diskOpacity', 'skyGain', 'starGain', 'bloom', 'veil', 'streak'];
 
@@ -10082,6 +10236,11 @@ class Observatory {
     this.telemetry = {};
     this.lastInput = 0;
     this.manualScale = null;
+    this.open = { film: false, explore: true };
+    this.folded = new Set();
+    this.latest = null;
+    this.view = null;
+    this.moved = false;
     this.bind();
     this.resize();
   }
@@ -10090,6 +10249,7 @@ class Observatory {
     this.mode = mode;
     document.body.dataset.mode = mode;
     document.body.classList.toggle('playing', this.film.playing);
+    this.showTools();
     $('play').setAttribute('aria-label', this.film.playing ? 'Pause film' : 'Play film');
     this.refreshControls();
   }
@@ -10102,6 +10262,7 @@ class Observatory {
     this.bandClosed = band;
     document.documentElement.style.setProperty('--letterbox', `${Math.round(((1 - band) * this.h) / 2)}px`);
     this.still.key = '';
+    this.fitPanel();
   }
 
   /** Field of view for this window that keeps the film's framing inside the 2.39:1 band. */
@@ -10190,8 +10351,9 @@ class Observatory {
     this.motion = 'hover';
     this.blend = null;
     this.exposure = { hold: null };
+    this.view = null;
     this.setMode('explore');
-    this.toast(fromFilm ? 'The camera is yours. Drag to orbit, scroll to approach, Space to resume.' : 'Drag to orbit, scroll to approach, shift-drag to look around.');
+    if (fromFilm) this.toast('The camera is yours. Space resumes the film.');
   }
 
   seek(t) {
@@ -10219,8 +10381,8 @@ class Observatory {
     this.motion = 'hover';
     this.flow = true;
     this.travel = { from: { ...this.free }, goal, start: performance.now(), seconds: 3.2, then: name === 'plunge' ? () => this.setMotion('fall') : null };
-    this.toast(p.label);
-    this.refreshControls(name);
+    this.view = name;
+    this.refreshControls();
   }
 
   setMotion(motion) {
@@ -10228,8 +10390,6 @@ class Observatory {
     this.motion = motion;
     this.flow = true;
     this.travel = null;
-    if (motion === 'fall') this.toast('Free fall. No engine, no force, and no way back below the horizon.');
-    if (motion === 'orbit') this.toast('Carried around at the circular-orbit speed for this radius.');
     this.refreshControls();
   }
 
@@ -10237,9 +10397,13 @@ class Observatory {
     if (on && this.mode !== 'explore') this.takeOver({ flow: true });
     if (on && !this.rays.visible) {
       this.rays.configure({ azimuth: this.free.azimuth - 1.25 });
+      if (!this.ownAim) this.rays.configure({ centre: -captureEdge(this.free.spin, false) });
       this.rayClock = 0;
       const goal = { r: 36, theta: 0.92, yaw: 0, pitch: 0, roll: 0, fov: 40 };
       this.motion = 'hover';
+      this.view = null;
+      this.latest = 'light';
+      this.folded.delete('light');
       this.travel = { from: { ...this.free }, goal, start: performance.now(), seconds: 2.4 };
     }
     this.rayTarget = on ? 1 : 0;
@@ -10247,6 +10411,7 @@ class Observatory {
     $('rays').setAttribute('aria-pressed', String(Boolean(on)));
     $('rays').textContent = on ? 'Hide light rays' : 'Show light rays';
     $('ray-tools').classList.toggle('on', Boolean(on));
+    this.fitPanel();
   }
 
   toast(text) {
@@ -10284,6 +10449,7 @@ class Observatory {
       }
       pointers.set(e.pointerId, [e.clientX, e.clientY]);
       this.travel = null;
+      this.steered();
       if (pointers.size === 2) {
         const [p, q] = [...pointers.values()];
         const span = Math.hypot(p[0] - q[0], p[1] - q[1]);
@@ -10316,6 +10482,7 @@ class Observatory {
       if (this.mode === 'boot') return;
       if (this.mode !== 'explore') this.takeOver({ flow: this.mode === 'hero' });
       this.travel = null;
+      this.steered();
       this.velocity.zoom += clamp(e.deltaY * (e.deltaMode === 1 ? 30 : 1), -240, 240) * 0.0042;
     }, { passive: false });
 
@@ -10329,6 +10496,14 @@ class Observatory {
     $('mute').onclick = () => this.mute(!this.player.muted);
     $('hide').onclick = () => this.bare(true);
     $('tools').onclick = () => this.tools(document.body.classList.contains('closed'));
+    document.querySelectorAll('[data-fold] legend').forEach((legend) => {
+      const { id } = legend.parentElement;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = legend.textContent;
+      b.onclick = () => this.fold(id, !legend.parentElement.classList.contains('folded'));
+      legend.replaceChildren(b);
+    });
     $('rays').onclick = () => this.setRays(!this.rayTarget);
     $('ray-fire').onclick = () => (this.rayClock = 0);
     document.querySelectorAll('[data-preset]').forEach((b) => (b.onclick = () => this.preset(b.dataset.preset)));
@@ -10343,13 +10518,17 @@ class Observatory {
         this.refreshControls();
       });
     free('spin', (v) => (this.free.spin = v));
-    free('inclination', (v) => (this.free.theta = this.free.theta > Math.PI / 2 ? Math.PI - (v * Math.PI) / 180 : (v * Math.PI) / 180));
+    free('inclination', (v) => {
+      this.view = null;
+      this.free.theta = this.free.theta > Math.PI / 2 ? Math.PI - (v * Math.PI) / 180 : (v * Math.PI) / 180;
+    });
     free('temperature', (v) => {
       this.free.diskTemperature = v;
       this.ownTemperature = true;
     });
     free('turbulence', (v) => (this.free.diskTurbulence = v));
     const aim = () => {
+      this.ownAim = true;
       this.rays.configure({ centre: Number($('ray-aim').value), spread: Number($('ray-spread').value), tilt: (Number($('ray-tilt').value) * Math.PI) / 180 });
       this.refreshControls();
     };
@@ -10362,7 +10541,7 @@ class Observatory {
       li.style.left = `${(100 * chapter.at) / DURATION}%`;
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = chapter.numeral ? `${chapter.numeral}  ${chapter.title}` : chapter.title;
+      b.textContent = chapter.title;
       b.onclick = () => this.seek(chapter.at + 0.01);
       li.append(b);
       $('chapters').append(li);
@@ -10421,14 +10600,50 @@ class Observatory {
     if (on) this.toast('H brings the instruments back');
   }
 
+  /** The instruments stay out of the film unless they are asked for. */
   tools(open) {
+    this.open[this.mode === 'film' ? 'film' : 'explore'] = open;
+    this.showTools();
+  }
+
+  showTools() {
+    const open = this.open[this.mode === 'film' ? 'film' : 'explore'];
     document.body.classList.toggle('closed', !open);
     $('tools').setAttribute('aria-pressed', String(open));
+    this.fitPanel();
+  }
+
+  fold(id, folded) {
+    if (folded) this.folded.add(id);
+    else {
+      this.folded.delete(id);
+      this.latest = id;
+    }
+    this.fitPanel();
+  }
+
+  /** Folds sections, last first and never the one just opened, until no control is cut off. */
+  fitPanel() {
+    const panel = $('panel');
+    const sections = [...panel.querySelectorAll('[data-fold]')];
+    const apply = (node, folded) => {
+      node.classList.toggle('folded', folded);
+      node.querySelector('legend button')?.setAttribute('aria-expanded', String(!folded));
+    };
+    sections.forEach((node) => apply(node, this.folded.has(node.id)));
+    for (const node of [...sections].reverse()) {
+      if (panel.scrollHeight <= panel.clientHeight) break;
+      if (node.id !== this.latest) apply(node, true);
+    }
+  }
+
+  steered() {
+    this.moved = true;
+    this.view = null;
   }
 
   mute(muted) {
     this.player.mute(muted);
-    $('mute').textContent = muted ? 'Sound off' : 'Sound on';
     $('mute').setAttribute('aria-pressed', String(muted));
   }
 
@@ -10440,27 +10655,28 @@ class Observatory {
     this.still.key = '';
   }
 
-  refreshControls(active) {
+  refreshControls() {
     const shot = this.current();
     const set = (id, value, text) => {
       const input = $(id);
       if (document.activeElement !== input || input.type !== 'range') input.value = value;
       input.style.setProperty('--fill', `${(100 * (value - input.min)) / (input.max - input.min)}%`);
       const out = $(`${id}-out`);
-      if (out) out.textContent = text;
+      if (out && out.innerHTML !== text) out.innerHTML = text;
     };
     set('spin', shot.spin, shot.spin.toFixed(3));
     const tilt = (Math.min(shot.theta, Math.PI - shot.theta) * 180) / Math.PI;
     set('inclination', tilt, `${tilt.toFixed(1)}°`);
-    set('temperature', shot.diskTemperature, `${Math.round(shot.diskTemperature / 10) * 10} K`);
+    set('temperature', shot.diskTemperature, `${(Math.round((shot.diskTemperature * gasPeak(shot.spin)) / 50) * 50).toLocaleString('en')} K`);
     set('turbulence', shot.diskTurbulence, shot.diskTurbulence.toFixed(2));
     const { centre, spread, tilt: plane } = this.rays.settings;
-    set('ray-aim', centre, `${centre.toFixed(2)} M`);
-    set('ray-spread', spread, `±${spread.toFixed(2)} M`);
+    const inRadii = (v) => `${(v / 2).toFixed(2)} r<sub>s</sub>`;
+    set('ray-aim', centre, inRadii(centre).replace('-', '−'));
+    set('ray-spread', spread, `±${inRadii(spread)}`);
     set('ray-tilt', (plane * 180) / Math.PI, `${Math.round((plane * 180) / Math.PI)}°`);
     set('scrub', this.film.t, '');
     document.querySelectorAll('[data-motion]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.motion === this.motion)));
-    if (active !== undefined) document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('on', b.dataset.preset === active));
+    document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('on', this.mode === 'explore' && b.dataset.preset === this.view));
   }
 
   /** Numbers read from the observer that the renderer is using for this very frame. */
@@ -10490,18 +10706,63 @@ class Observatory {
     $('t-v').textContent = m.speed === null ? 'no orbit' : m.speed.toFixed(3);
     $('t-z').textContent = m.redshift === null ? '∞' : m.redshift < 100 ? m.redshift.toFixed(3) : m.redshift.toExponential(1);
     $('t-c').textContent = m.clock === null ? 'inside' : m.clock.toFixed(m.clock < 0.1 ? 4 : 3);
+    $('n-v').textContent = this.mode === 'explore' && this.motion === 'orbit' ? 'Your orbital speed' : 'Speed to orbit here';
+    $('t-far').textContent = farTime(m.clock);
     const s = this.film.t;
     const clock = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
     $('clock').textContent = `${clock(s)} / ${clock(DURATION)}`;
     const chapter = CHAPTERS.filter((c) => c.at <= s).at(-1);
-    const places = m.outside ? '' : 'Inside the event horizon';
-    $('where').textContent = this.mode === 'film' ? `${chapter.numeral} ${chapter.title}`.trim() : places || (this.flow ? 'Observatory' : 'Film paused, camera free');
+    const free = !m.outside ? 'Inside the event horizon' : this.flow || !this.film.t ? 'Observatory' : 'Film paused';
+    $('where').textContent = this.mode !== 'film' ? free : chapter.numeral ? `Act ${chapter.numeral}: ${chapter.title}` : chapter.title;
+    this.explain(m);
     [...$('chapters').children].forEach((li, i) => li.classList.toggle('on', CHAPTERS[i] === chapter && this.mode === 'film'));
     if (this.rays.visible) {
       const { escaped, captured, orbited } = this.rays.tally;
-      const text = `<b class="e">${escaped}</b> escape, <b class="c">${captured}</b> fall in, <b class="o">${orbited}</b> loop around first`;
+      const text = `<li><b class="e">${escaped}</b> escape</li><li><b class="o">${orbited}</b> swing round, then escape</li><li><b class="c">${captured}</b> fall in</li>`;
       if ($('ray-tally').innerHTML !== text) $('ray-tally').innerHTML = text;
     }
+  }
+
+  explain(m) {
+    const node = $('caption');
+    const text = this.mode === 'explore' ? describe({ inside: !m.outside, rays: Boolean(this.rayTarget), motion: this.motion, view: this.view }) : '';
+    const hint = text && !this.moved ? 'Drag to orbit, scroll to move closer.' : '';
+    if (this.said === text + hint) return;
+    this.said = text + hint;
+    node.textContent = text;
+    if (hint) node.append(Object.assign(document.createElement('span'), { textContent: hint }));
+  }
+
+  /** Names the horizon and the special orbits in the picture while light rays are shown. */
+  annotate(shot) {
+    const svg = $('notes');
+    const camera = this.engine.lastCamera;
+    const shown = this.rays.visible && this.mode === 'explore' && camera && !this.travel;
+    svg.style.opacity = shown ? this.rayMix : 0;
+    if (!shown) return;
+    const marks = this.rays.landmarks(shot.spin, camera.azimuth);
+    const make = (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag);
+    while (svg.childElementCount < marks.length) {
+      const g = make('g');
+      g.append(make('line'), make('circle'), make('text'));
+      svg.append(g);
+    }
+    [...svg.children].forEach((g, i) => {
+      const mark = marks[i];
+      const ahead = mark && mark.at[2] < -0.1;
+      g.style.display = ahead ? '' : 'none';
+      if (!ahead) return;
+      const [x, y, z] = mark.at;
+      const px = this.w * (0.5 - (0.5 * x) / z / (camera.tan * camera.aspect));
+      const py = this.h * (0.5 + (0.5 * y) / z / camera.tan);
+      const [ox, oy] = NOTE_OFFSETS[i];
+      const [line, dot, text] = g.children;
+      const at = (node, values) => Object.entries(values).forEach(([k, v]) => node.setAttribute(k, v));
+      at(line, { x1: px, y1: py, x2: px + ox, y2: py + oy });
+      at(dot, { cx: px, cy: py, r: 2.5 });
+      at(text, { x: px + ox + (ox < 0 ? -6 : 6), y: py + oy + 1, 'text-anchor': ox < 0 ? 'end' : 'start' });
+      if (text.textContent !== mark.name) text.textContent = mark.name;
+    });
   }
 
   advanceFree(dt) {
@@ -10591,6 +10852,7 @@ class Observatory {
     f.exposure = clamp(f.exposure * Math.exp(pull * share), 0.0006, 1.3);
     f.skyGain += (1.2 - f.skyGain) * share * 0.5;
     f.starGain += (0.9 - f.starGain) * share * 0.5;
+    f.diskDim += (1 - f.diskDim) * share * 0.5;
   }
 
   /** Chooses internal resolution from measured frame times: down quickly, up cautiously. */
@@ -10673,8 +10935,8 @@ class Observatory {
     if (this.rays.visible) {
       this.rayClock += dt * 15;
       shot.rayClock = this.rayClock;
-      shot.diskGain *= 1 - 0.93 * this.rayMix;
-      shot.diskOpacity *= 1 - 0.985 * this.rayMix;
+      shot.diskGain *= 1 - 0.3 * this.rayMix;
+      shot.diskOpacity *= 1 - 0.9994 * this.rayMix;
       shot.skyGain *= 1 - 0.72 * this.rayMix;
       shot.starGain *= 1 - 0.6 * this.rayMix;
       shot.moon = 0;
@@ -10683,6 +10945,7 @@ class Observatory {
     if (shot.r < 4 || shot.r > 130) shot.moon = 0;
     shot.fov = this.windowFov(shot.fov, this.mode === 'film');
     this.render(shot, elapsed);
+    this.annotate(shot);
 
     if (!this.lastReadout || now - this.lastReadout > 120) {
       this.lastReadout = now;
@@ -10725,7 +10988,9 @@ class Observatory {
   start() {
     this.setMode('hero');
     this.heroClock = 0;
-    this.tools(window.innerWidth > 900);
+    this.open.explore = window.innerWidth > 900;
+    this.showTools();
+    document.fonts?.ready.then(() => this.fitPanel());
     const loop = (now) => {
       if (!this.stopped) this.tick(now);
       requestAnimationFrame(loop);

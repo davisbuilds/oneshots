@@ -108,6 +108,21 @@ export function stepLength(p, quality = 1) {
   return (quality * angle) / Math.sqrt(p.K + RADIAL_STIFFNESS * p.E * p.E);
 }
 
+/**
+ * Width of a thin light bundle after the step p → next, per radian at the camera.
+ * Geodesic deviation ξ″ = 3 C Σ^(−5/2) ξ along the affine parameter (dλ = Σ ds),
+ * the stretching eigenvalue of the Kerr tidal field for a null ray. The geodesic
+ * shader integrates the same two lines. Start from { width: 0, rate: 1 }.
+ */
+export function widenBundle({ width, rate }, p, next, h) {
+  const a2 = p.a * p.a;
+  const travel = 0.5 * h * (1 / (p.y[3] * next.y[3]) + a2 * p.y[2] * next.y[2]);
+  const middle = 4 / (p.y[3] + next.y[3]) ** 2 + (a2 * (p.y[2] + next.y[2]) ** 2) / 4;
+  const half = width + travel * rate;
+  const turned = rate + (h * 3 * p.C * half) / middle ** 1.5;
+  return { width: half + travel * turned, rate: turned };
+}
+
 /** Relative violation of the first integrals (dn/ds)² = K + a²E² n_z² and (du/ds)² = U(u). */
 export function nullResidual(p) {
   const [x, y, z, u] = p.y;

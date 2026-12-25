@@ -16,10 +16,10 @@ import {
 
 const add = (p, q, s = 1) => p.map((v, i) => v + s * q[i]);
 
-/** Flat drawing frame of a camera at azimuth 0: eye position and view axes. */
 /** The vapour is soft, so within one light sample only every so many moments march it again. */
 const VAPOUR_STRIDE = 5;
 
+/** Flat drawing frame of a camera at azimuth 0: eye position and view axes. */
 export function drawingCamera({ observer, orientation }) {
   const { r, theta } = observer;
   const s = Math.sin(theta);

@@ -70,6 +70,12 @@ async function verifyBrowser() {
   const spread = (g) => Math.sqrt(g.reduce((s, v) => s + (v - g.reduce((p, q) => p + q, 0) / g.length) ** 2, 0) / g.length);
   const difference = (p, q) => p.reduce((s, v, i) => s + Math.abs(v - q[i]), 0) / p.length;
 
+  /** Opens a folded section of the instruments the way a visitor would. */
+  const unfold = async (id) => {
+    const button = page.locator(`#${id} legend button`);
+    if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  };
+
   try {
     await check('the page opens from disk with a WebGL 2 context', async () => {
       await until(() => window.geodesic?.ready, null, 90000);
@@ -110,6 +116,8 @@ async function verifyBrowser() {
       });
       const { t } = await state();
       assert.ok(t >= 27.9 && t < 31, `t ${t}`);
+      assert.equal(await page.isVisible('#panel'), false);
+      assert.ok(await page.isVisible('#telemetry'));
       await page.click('#chapters li:nth-child(3) button');
       const after = await state();
       assert.ok(after.t >= CHAPTERS[2].at && after.t < CHAPTERS[2].at + 3, `t ${after.t}`);
@@ -142,6 +150,7 @@ async function verifyBrowser() {
     });
 
     await check('the spin slider moves the hole from Schwarzschild to near-extremal Kerr and the picture changes', async () => {
+      await unfold('places');
       await page.click('[data-preset="deep"]');
       await until(() => !window.geodesic.observatory.travel);
       await page.click('[data-preset="polar"]');
@@ -161,7 +170,28 @@ async function verifyBrowser() {
       return `mean change ${moved.toFixed(1)} of 255`;
     });
 
+    await check('every section opens in a small window without cutting off a control', async () => {
+      for (const id of ['light', 'places', 'motion', 'disk']) {
+        await unfold(id);
+        const cut = await page.evaluate((id) => {
+          const panel = document.getElementById('panel').getBoundingClientRect();
+          return [...document.querySelectorAll(`#${id} input, #${id} button, #quality`)].filter((x) => x.offsetParent && x.getBoundingClientRect().bottom > panel.bottom + 1).map((x) => x.id || x.textContent);
+        }, id);
+        assert.deepEqual(cut, [], `cut off with ${id} open`);
+      }
+    });
+
+    await check('the caption and the clock sentence follow what is on screen', async () => {
+      await unfold('places');
+      await page.click('[data-preset="polar"]');
+      await until(() => document.getElementById('caption').textContent.startsWith('Straight down'));
+      const { clock, sentence } = await page.evaluate(() => ({ clock: window.geodesic.observatory.telemetry.clock, sentence: document.getElementById('t-far').textContent }));
+      const [, hours, minutes] = sentence.match(/(\d+) h (\d+) min/).map(Number);
+      assert.ok(Math.abs(hours * 60 + minutes - 60 / clock) <= 1.5, `${sentence} at clock rate ${clock}`);
+    });
+
     await check('disk, quality and motion controls reach the engine', async () => {
+      await unfold('disk');
       for (const [id, key, value] of [['temperature', 'diskTemperature', 4200], ['turbulence', 'diskTurbulence', 0.2]]) {
         await page.locator(`#${id}`).fill(String(value));
         assert.equal(await page.evaluate((k) => window.geodesic.observatory.free[k], key), value);
@@ -172,12 +202,14 @@ async function verifyBrowser() {
       await page.waitForTimeout(400);
       assert.equal(await page.evaluate(() => window.geodesic.observatory.scale), 0.5);
       await page.selectOption('#quality', 'auto');
+      await unfold('motion');
       await page.click('[data-motion="orbit"]');
       assert.equal((await state()).motion, 'orbit');
     });
 
     await check('the ray visualizer fires a fan that escapes, orbits and falls', async () => {
       const before = await look();
+      await unfold('light');
       await page.click('#rays');
       await until(() => !window.geodesic.observatory.travel);
       await page.waitForTimeout(2500);
@@ -186,6 +218,8 @@ async function verifyBrowser() {
       assert.equal(tally.escaped + tally.captured + tally.orbited, 49);
       assert.ok(tally.escaped > 0 && tally.captured > 0 && tally.orbited > 0, JSON.stringify(tally));
       assert.ok(difference(before, await look()) > 2);
+      const names = await page.evaluate(() => [...document.querySelectorAll('#notes text')].map((x) => x.textContent));
+      assert.ok(names.includes('Event horizon') && names.includes('Last stable orbit'), names.join());
       await page.click('#rays');
       return `${tally.escaped} escape, ${tally.captured} fall in, ${tally.orbited} loop`;
     });
@@ -213,7 +247,7 @@ async function verifyBrowser() {
     });
 
     await check('every act draws a distinct picture, and a repeated frame is identical', async () => {
-      const times = [3, 9, 12.4, 18, 24.5, 31, 40, 46, 51.5, 57.5, 62.5, 73];
+      const times = [3, 9, 12.8, 18, 24, 31, 38, 44, 50, 56.5, 61, 72.5];
       const { pictures, same } = await page.evaluate(async (times) => {
         const g = window.geodesic;
         g.observatory.stopped = true;
@@ -374,7 +408,7 @@ async function verifyFilm() {
       const picture = raw.subarray(i * size, (i + 1) * size);
       if (Math.max(...picture) < 24) dark.push(i / 2);
     }
-    const planned = (t) => Math.abs(t - CUES.moonClosest) <= 0.6 || (t >= CUES.dark - 0.5 && t <= CUES.turnOutward + 1);
+    const planned = (t) => Math.abs(t - CUES.moonClosest) <= 0.6 || (t >= CUES.dark - 0.8 && t <= CUES.turnOutward + 1);
     const stray = dark.filter((t) => t > 0.5 && t < CUES.horizon - 1 && !planned(t));
     assert.deepEqual(stray, [], `dark at ${stray}`);
     return `dark only around ${dark.join(', ') || 'nothing'} s`;

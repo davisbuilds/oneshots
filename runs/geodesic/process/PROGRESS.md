@@ -245,3 +245,94 @@ looked for causes before touching anything artistic.
 
 The score had lost its accent on the moon when the cut was re-timed; a test said
 so. The mix now sinks as the moon covers the lens and opens with it.
+
+## 06:50 The camera was inside the moon
+
+Stills never showed it, a frame-by-frame sequence did: at the wipe the camera cut
+through the moon's interior, so black gave way to half a second of tangled shards.
+It now rounds the moon a few hundredths of M above the ice. The night side fills
+the lens, then the lit limb slides off and uncovers the hole on the downbeat. A
+test checks the clearance against the real mesh in every frame.
+
+Two smaller things: vapour was cut off by an early exit in my own shader, and the
+debris looked like clay (faceted and darker now).
+
+## 07:10 Critique round 4
+
+Three new reviewers on the fourth cut: a film editor (7.5/10), a visual-effects
+supervisor (7/10) and a curious viewer paired with an astrophysicist.
+
+| Finding | Cause and fix |
+|---|---|
+| Woven moire in the gas at 63 s, salt-and-pepper at 24 s, dashed photon ring ([14](snapshots/14-bundle-filter-crops.webp)) | The filter used flat-space distance for the size of a pixel on the gas, which is wrong wherever light is bent hard. The ray now carries the width of its light bundle, from the geodesic deviation equation with the Kerr tidal field. Sample offsets also differ per 2x2 block |
+| The sky at the climax is milky blue, "a planet down a tunnel" | Blended light of unresolved stars. Damped, and bright stars added that stay visible until the window is a point |
+| Nobody understands "a*", and the locked shot over the pole drags | The readout says SPIN. The camera tilts while the spin finishes, so the shadow visibly goes lopsided |
+| Turning round inside the shadow looks like a mistake | Half as long, with the edge of light always arriving from somewhere |
+| 24 to 39 s: "I'd scroll away" | Six seconds shorter overall: 76 s instead of 82 |
+| The moon is "a cracked walnut" in beige light with a glow round it | Seven times as many, smaller fragments; light in the colour of the disk; the haze is a third |
+| Crosshatch in the motion blur beside the moon | 240 moments across the shutter instead of 72 |
+| Bright patches on the receding side bluer than on the approaching side | Less turbulence and exposure over the pole, so Doppler shift wins over noise |
+
+Not followed: "show the far side folded below the hole in Act III as well". The
+camera is above the disk inside its outer edge there, so the gas hides it.
+
+## 07:36 Observatory
+
+The last segment of every escaping light ray was bent, because its end point was
+pulled back along the radius instead of along the ray. Fixed, with a test that
+also compares the drawn deflection to the weak-field formula.
+
+My log for round 4 first said that neighbouring rays confirm the bundle width
+"within a few percent". Rechecking it for a committed test, that was only true far
+from the hole, because I had compared coordinate distances. Measured with the full
+metric, the formula is within 0.5 % where the disk is seen directly at spin 0, and
+within 5 % at spin 0.998 (worst just above the horizon). For rays
+that wind around a fast hole it is too wide, up to several times, so the gas there
+is blurred more than it has to be.
+
+## 07:55 Critique round 5
+
+Three more new reviewers on the fifth cut: a film editor (7.5/10), a
+visual-effects supervisor (7.5/10) and a viewer paired with an astrophysicist.
+The astrophysicist checked the Einstein ring, the mirrored title, both photon
+rings, the inner edge moving with spin and the flattened side, and called them
+right. Everything below was reproduced in crops before it was changed.
+
+| Finding | Cause and fix |
+|---|---|
+| The ending burns out: "a lamp switching off, not a universe closing" | 42 % of the lit pixels were clipped at 68 s. About two stops less exposure, and the disk fades before the sky, so the last thing to vanish is the Milky Way curling into a point ([15](snapshots/15-sky-closes.webp)) |
+| No "into the dark": a strip of light always stays in frame | The camera now faces away from the disk for about a second before it turns. Round 4 had called a longer black an error; this one is entered and left by moving light |
+| The spin-up outstays its idea (two reviewers) | Two seconds shorter. The camera starts to tilt at 93 %. The readout counts to 99.8 % of the maximum, which needs no explanation |
+| The moon breaks into "rubbery strings" close to the lens | Thin lit edges between small shards. As the camera comes round to the night side the light now falls away and the moon goes dark before it covers the lens |
+| Stars shine through the gas at 22 s | Optical depth raised as the camera skims it |
+| Chipped rim around the sky window | Integration steps too long that close to the hole. Halved below 2.6 M |
+| Stair-stepped edge, beaded ring and stippled vapour in the wide shots | Twice the samples there |
+| Stars vanish as the window shrinks | A star layer that appears only where the sky is strongly compressed. Fine stars still blend into a glow |
+| Black before the card reads as the end | One second instead of 1.4 |
+
+One defect turned out to be real. The hairline inside the black edge at 50 s
+survives 200 samples per pixel, finer steps and a sky switched off. It is light
+that has gone round the hole once more.
+
+Not changed: the Doppler contrast in the wide shots is weaker than on paper,
+because tone mapping compresses it and turbulence competes with it. The numbers
+behind it are exact and tested.
+
+## 08:25 A museum designer looks at the observatory
+
+One new reviewer, screenshots only: 6/10. "The picture is museum-grade, but the
+interface is a physicist's control panel."
+
+| Finding | Change |
+|---|---|
+| Nothing says what you are looking at | One plain sentence for each view, and how to move until you have moved |
+| Rings and globe in the ray view have no names; "Aim 0.00 M" means nothing | Horizon, last stable orbit and light orbits are labelled in the scene. Distances use the same unit as the telemetry |
+| Controls cut off at the panel's bottom edge | Sections fold, and fold themselves until everything fits |
+| The panel covers the hole during the film | Only timeline and telemetry there, unless you ask for more |
+| "Clock rate 0.622" hides the best fact | "One hour here is 1 h 36 min far away" |
+| "550 K" beside blue-white gas | It was the scale at zero spin. It now shows the hottest gas in the disk: 10,850 K in that case |
+| The first ray fan is a solid slab | It opens on the edge between escape and capture, where rays loop |
+
+Looking at the ray view myself I found two more. The fan stopped at the shadow's
+outline, though it is a diagram and only the horizon should hide it. And gas seen
+edge-on still hid some rays, so it is thinner now while they are shown.

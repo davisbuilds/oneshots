@@ -1,9 +1,11 @@
 import { Player } from '../audio/player.js';
+import { gasPeak } from '../engine/disk.js';
 import { RayFan } from '../engine/rays.js';
-import { azimuthOffset, cauchyRadius, horizonRadius, orbitalSpeed, photonOrbitRadius, zamo } from '../physics/kerr.js';
+import { azimuthOffset, captureEdge, cauchyRadius, horizonRadius, orbitalSpeed, photonOrbitRadius, zamo } from '../physics/kerr.js';
 import { observerFrame, observerRates } from '../physics/observer.js';
 import { BASE_SHOT } from '../film/shot.js';
 import { CHAPTERS, CUES, DURATION, SHUTTER, SIM_RATE, filmShot } from '../film/timeline.js';
+import { describe, farTime } from './words.js';
 
 const FILM_ASPECT = 1920 / 804;
 const TAU = 2 * Math.PI;
@@ -26,12 +28,15 @@ const HERO_TIME = 16;
 const LAST_CLEAR = CUES.horizon - 5;
 
 const PRESETS = {
-  deep: { label: 'Deep field', temperature: 1760, r: 82, theta: 1.47, yaw: 0, pitch: 0, roll: 0, fov: 38 },
-  plane: { label: 'Disk plane', temperature: 1000, r: 12.2, theta: 1.485, yaw: -0.08, pitch: -0.12, roll: -0.1, fov: 58 },
-  polar: { label: 'Polar view', temperature: 1320, r: 25, theta: 0.13, yaw: 0, pitch: 0, roll: 0.2, fov: 42 },
-  skim: { label: 'Photon sphere skim', temperature: 1200, theta: 1.2, yaw: -1.12, pitch: 0.1, roll: 0.16, fov: 78 },
-  plunge: { label: 'Plunge', temperature: 1200, r: 7, theta: 0.62, yaw: 0, pitch: 0, roll: 0, fov: 74 },
+  deep: { temperature: 1760, r: 82, theta: 1.47, yaw: 0, pitch: 0, roll: 0, fov: 38 },
+  plane: { temperature: 1000, r: 12.2, theta: 1.485, yaw: -0.08, pitch: -0.12, roll: -0.1, fov: 58 },
+  polar: { temperature: 1320, r: 25, theta: 0.13, yaw: 0, pitch: 0, roll: 0.2, fov: 42 },
+  skim: { temperature: 1200, theta: 1.2, yaw: -1.12, pitch: 0.1, roll: 0.16, fov: 78 },
+  plunge: { temperature: 1200, r: 7, theta: 0.62, yaw: 0, pitch: 0, roll: 0, fov: 74 },
 };
+
+/** Where a line to each landmark label ends, in pixels from the landmark. */
+const NOTE_OFFSETS = [[-30, -150], [-150, -92], [110, -128], [170, -70]];
 
 const CAMERA_KEYS = ['theta', 'azimuth', 'yaw', 'pitch', 'roll', 'fov', 'hover', 'spin', 'time', 'diskTemperature', 'diskTurbulence', 'diskGain', 'diskOuter', 'diskOpacity', 'skyGain', 'starGain', 'bloom', 'veil', 'streak'];
 
@@ -60,6 +65,11 @@ export class Observatory {
     this.telemetry = {};
     this.lastInput = 0;
     this.manualScale = null;
+    this.open = { film: false, explore: true };
+    this.folded = new Set();
+    this.latest = null;
+    this.view = null;
+    this.moved = false;
     this.bind();
     this.resize();
   }
@@ -68,6 +78,7 @@ export class Observatory {
     this.mode = mode;
     document.body.dataset.mode = mode;
     document.body.classList.toggle('playing', this.film.playing);
+    this.showTools();
     $('play').setAttribute('aria-label', this.film.playing ? 'Pause film' : 'Play film');
     this.refreshControls();
   }
@@ -80,6 +91,7 @@ export class Observatory {
     this.bandClosed = band;
     document.documentElement.style.setProperty('--letterbox', `${Math.round(((1 - band) * this.h) / 2)}px`);
     this.still.key = '';
+    this.fitPanel();
   }
 
   /** Field of view for this window that keeps the film's framing inside the 2.39:1 band. */
@@ -168,8 +180,9 @@ export class Observatory {
     this.motion = 'hover';
     this.blend = null;
     this.exposure = { hold: null };
+    this.view = null;
     this.setMode('explore');
-    this.toast(fromFilm ? 'The camera is yours. Drag to orbit, scroll to approach, Space to resume.' : 'Drag to orbit, scroll to approach, shift-drag to look around.');
+    if (fromFilm) this.toast('The camera is yours. Space resumes the film.');
   }
 
   seek(t) {
@@ -197,8 +210,8 @@ export class Observatory {
     this.motion = 'hover';
     this.flow = true;
     this.travel = { from: { ...this.free }, goal, start: performance.now(), seconds: 3.2, then: name === 'plunge' ? () => this.setMotion('fall') : null };
-    this.toast(p.label);
-    this.refreshControls(name);
+    this.view = name;
+    this.refreshControls();
   }
 
   setMotion(motion) {
@@ -206,8 +219,6 @@ export class Observatory {
     this.motion = motion;
     this.flow = true;
     this.travel = null;
-    if (motion === 'fall') this.toast('Free fall. No engine, no force, and no way back below the horizon.');
-    if (motion === 'orbit') this.toast('Carried around at the circular-orbit speed for this radius.');
     this.refreshControls();
   }
 
@@ -215,9 +226,13 @@ export class Observatory {
     if (on && this.mode !== 'explore') this.takeOver({ flow: true });
     if (on && !this.rays.visible) {
       this.rays.configure({ azimuth: this.free.azimuth - 1.25 });
+      if (!this.ownAim) this.rays.configure({ centre: -captureEdge(this.free.spin, false) });
       this.rayClock = 0;
       const goal = { r: 36, theta: 0.92, yaw: 0, pitch: 0, roll: 0, fov: 40 };
       this.motion = 'hover';
+      this.view = null;
+      this.latest = 'light';
+      this.folded.delete('light');
       this.travel = { from: { ...this.free }, goal, start: performance.now(), seconds: 2.4 };
     }
     this.rayTarget = on ? 1 : 0;
@@ -225,6 +240,7 @@ export class Observatory {
     $('rays').setAttribute('aria-pressed', String(Boolean(on)));
     $('rays').textContent = on ? 'Hide light rays' : 'Show light rays';
     $('ray-tools').classList.toggle('on', Boolean(on));
+    this.fitPanel();
   }
 
   toast(text) {
@@ -262,6 +278,7 @@ export class Observatory {
       }
       pointers.set(e.pointerId, [e.clientX, e.clientY]);
       this.travel = null;
+      this.steered();
       if (pointers.size === 2) {
         const [p, q] = [...pointers.values()];
         const span = Math.hypot(p[0] - q[0], p[1] - q[1]);
@@ -294,6 +311,7 @@ export class Observatory {
       if (this.mode === 'boot') return;
       if (this.mode !== 'explore') this.takeOver({ flow: this.mode === 'hero' });
       this.travel = null;
+      this.steered();
       this.velocity.zoom += clamp(e.deltaY * (e.deltaMode === 1 ? 30 : 1), -240, 240) * 0.0042;
     }, { passive: false });
 
@@ -307,6 +325,14 @@ export class Observatory {
     $('mute').onclick = () => this.mute(!this.player.muted);
     $('hide').onclick = () => this.bare(true);
     $('tools').onclick = () => this.tools(document.body.classList.contains('closed'));
+    document.querySelectorAll('[data-fold] legend').forEach((legend) => {
+      const { id } = legend.parentElement;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = legend.textContent;
+      b.onclick = () => this.fold(id, !legend.parentElement.classList.contains('folded'));
+      legend.replaceChildren(b);
+    });
     $('rays').onclick = () => this.setRays(!this.rayTarget);
     $('ray-fire').onclick = () => (this.rayClock = 0);
     document.querySelectorAll('[data-preset]').forEach((b) => (b.onclick = () => this.preset(b.dataset.preset)));
@@ -321,13 +347,17 @@ export class Observatory {
         this.refreshControls();
       });
     free('spin', (v) => (this.free.spin = v));
-    free('inclination', (v) => (this.free.theta = this.free.theta > Math.PI / 2 ? Math.PI - (v * Math.PI) / 180 : (v * Math.PI) / 180));
+    free('inclination', (v) => {
+      this.view = null;
+      this.free.theta = this.free.theta > Math.PI / 2 ? Math.PI - (v * Math.PI) / 180 : (v * Math.PI) / 180;
+    });
     free('temperature', (v) => {
       this.free.diskTemperature = v;
       this.ownTemperature = true;
     });
     free('turbulence', (v) => (this.free.diskTurbulence = v));
     const aim = () => {
+      this.ownAim = true;
       this.rays.configure({ centre: Number($('ray-aim').value), spread: Number($('ray-spread').value), tilt: (Number($('ray-tilt').value) * Math.PI) / 180 });
       this.refreshControls();
     };
@@ -340,7 +370,7 @@ export class Observatory {
       li.style.left = `${(100 * chapter.at) / DURATION}%`;
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = chapter.numeral ? `${chapter.numeral}  ${chapter.title}` : chapter.title;
+      b.textContent = chapter.title;
       b.onclick = () => this.seek(chapter.at + 0.01);
       li.append(b);
       $('chapters').append(li);
@@ -399,14 +429,50 @@ export class Observatory {
     if (on) this.toast('H brings the instruments back');
   }
 
+  /** The instruments stay out of the film unless they are asked for. */
   tools(open) {
+    this.open[this.mode === 'film' ? 'film' : 'explore'] = open;
+    this.showTools();
+  }
+
+  showTools() {
+    const open = this.open[this.mode === 'film' ? 'film' : 'explore'];
     document.body.classList.toggle('closed', !open);
     $('tools').setAttribute('aria-pressed', String(open));
+    this.fitPanel();
+  }
+
+  fold(id, folded) {
+    if (folded) this.folded.add(id);
+    else {
+      this.folded.delete(id);
+      this.latest = id;
+    }
+    this.fitPanel();
+  }
+
+  /** Folds sections, last first and never the one just opened, until no control is cut off. */
+  fitPanel() {
+    const panel = $('panel');
+    const sections = [...panel.querySelectorAll('[data-fold]')];
+    const apply = (node, folded) => {
+      node.classList.toggle('folded', folded);
+      node.querySelector('legend button')?.setAttribute('aria-expanded', String(!folded));
+    };
+    sections.forEach((node) => apply(node, this.folded.has(node.id)));
+    for (const node of [...sections].reverse()) {
+      if (panel.scrollHeight <= panel.clientHeight) break;
+      if (node.id !== this.latest) apply(node, true);
+    }
+  }
+
+  steered() {
+    this.moved = true;
+    this.view = null;
   }
 
   mute(muted) {
     this.player.mute(muted);
-    $('mute').textContent = muted ? 'Sound off' : 'Sound on';
     $('mute').setAttribute('aria-pressed', String(muted));
   }
 
@@ -418,27 +484,28 @@ export class Observatory {
     this.still.key = '';
   }
 
-  refreshControls(active) {
+  refreshControls() {
     const shot = this.current();
     const set = (id, value, text) => {
       const input = $(id);
       if (document.activeElement !== input || input.type !== 'range') input.value = value;
       input.style.setProperty('--fill', `${(100 * (value - input.min)) / (input.max - input.min)}%`);
       const out = $(`${id}-out`);
-      if (out) out.textContent = text;
+      if (out && out.innerHTML !== text) out.innerHTML = text;
     };
     set('spin', shot.spin, shot.spin.toFixed(3));
     const tilt = (Math.min(shot.theta, Math.PI - shot.theta) * 180) / Math.PI;
     set('inclination', tilt, `${tilt.toFixed(1)}°`);
-    set('temperature', shot.diskTemperature, `${Math.round(shot.diskTemperature / 10) * 10} K`);
+    set('temperature', shot.diskTemperature, `${(Math.round((shot.diskTemperature * gasPeak(shot.spin)) / 50) * 50).toLocaleString('en')} K`);
     set('turbulence', shot.diskTurbulence, shot.diskTurbulence.toFixed(2));
     const { centre, spread, tilt: plane } = this.rays.settings;
-    set('ray-aim', centre, `${centre.toFixed(2)} M`);
-    set('ray-spread', spread, `±${spread.toFixed(2)} M`);
+    const inRadii = (v) => `${(v / 2).toFixed(2)} r<sub>s</sub>`;
+    set('ray-aim', centre, inRadii(centre).replace('-', '−'));
+    set('ray-spread', spread, `±${inRadii(spread)}`);
     set('ray-tilt', (plane * 180) / Math.PI, `${Math.round((plane * 180) / Math.PI)}°`);
     set('scrub', this.film.t, '');
     document.querySelectorAll('[data-motion]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.motion === this.motion)));
-    if (active !== undefined) document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('on', b.dataset.preset === active));
+    document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('on', this.mode === 'explore' && b.dataset.preset === this.view));
   }
 
   /** Numbers read from the observer that the renderer is using for this very frame. */
@@ -468,18 +535,63 @@ export class Observatory {
     $('t-v').textContent = m.speed === null ? 'no orbit' : m.speed.toFixed(3);
     $('t-z').textContent = m.redshift === null ? '∞' : m.redshift < 100 ? m.redshift.toFixed(3) : m.redshift.toExponential(1);
     $('t-c').textContent = m.clock === null ? 'inside' : m.clock.toFixed(m.clock < 0.1 ? 4 : 3);
+    $('n-v').textContent = this.mode === 'explore' && this.motion === 'orbit' ? 'Your orbital speed' : 'Speed to orbit here';
+    $('t-far').textContent = farTime(m.clock);
     const s = this.film.t;
     const clock = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
     $('clock').textContent = `${clock(s)} / ${clock(DURATION)}`;
     const chapter = CHAPTERS.filter((c) => c.at <= s).at(-1);
-    const places = m.outside ? '' : 'Inside the event horizon';
-    $('where').textContent = this.mode === 'film' ? `${chapter.numeral} ${chapter.title}`.trim() : places || (this.flow ? 'Observatory' : 'Film paused, camera free');
+    const free = !m.outside ? 'Inside the event horizon' : this.flow || !this.film.t ? 'Observatory' : 'Film paused';
+    $('where').textContent = this.mode !== 'film' ? free : chapter.numeral ? `Act ${chapter.numeral}: ${chapter.title}` : chapter.title;
+    this.explain(m);
     [...$('chapters').children].forEach((li, i) => li.classList.toggle('on', CHAPTERS[i] === chapter && this.mode === 'film'));
     if (this.rays.visible) {
       const { escaped, captured, orbited } = this.rays.tally;
-      const text = `<b class="e">${escaped}</b> escape, <b class="c">${captured}</b> fall in, <b class="o">${orbited}</b> loop around first`;
+      const text = `<li><b class="e">${escaped}</b> escape</li><li><b class="o">${orbited}</b> swing round, then escape</li><li><b class="c">${captured}</b> fall in</li>`;
       if ($('ray-tally').innerHTML !== text) $('ray-tally').innerHTML = text;
     }
+  }
+
+  explain(m) {
+    const node = $('caption');
+    const text = this.mode === 'explore' ? describe({ inside: !m.outside, rays: Boolean(this.rayTarget), motion: this.motion, view: this.view }) : '';
+    const hint = text && !this.moved ? 'Drag to orbit, scroll to move closer.' : '';
+    if (this.said === text + hint) return;
+    this.said = text + hint;
+    node.textContent = text;
+    if (hint) node.append(Object.assign(document.createElement('span'), { textContent: hint }));
+  }
+
+  /** Names the horizon and the special orbits in the picture while light rays are shown. */
+  annotate(shot) {
+    const svg = $('notes');
+    const camera = this.engine.lastCamera;
+    const shown = this.rays.visible && this.mode === 'explore' && camera && !this.travel;
+    svg.style.opacity = shown ? this.rayMix : 0;
+    if (!shown) return;
+    const marks = this.rays.landmarks(shot.spin, camera.azimuth);
+    const make = (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag);
+    while (svg.childElementCount < marks.length) {
+      const g = make('g');
+      g.append(make('line'), make('circle'), make('text'));
+      svg.append(g);
+    }
+    [...svg.children].forEach((g, i) => {
+      const mark = marks[i];
+      const ahead = mark && mark.at[2] < -0.1;
+      g.style.display = ahead ? '' : 'none';
+      if (!ahead) return;
+      const [x, y, z] = mark.at;
+      const px = this.w * (0.5 - (0.5 * x) / z / (camera.tan * camera.aspect));
+      const py = this.h * (0.5 + (0.5 * y) / z / camera.tan);
+      const [ox, oy] = NOTE_OFFSETS[i];
+      const [line, dot, text] = g.children;
+      const at = (node, values) => Object.entries(values).forEach(([k, v]) => node.setAttribute(k, v));
+      at(line, { x1: px, y1: py, x2: px + ox, y2: py + oy });
+      at(dot, { cx: px, cy: py, r: 2.5 });
+      at(text, { x: px + ox + (ox < 0 ? -6 : 6), y: py + oy + 1, 'text-anchor': ox < 0 ? 'end' : 'start' });
+      if (text.textContent !== mark.name) text.textContent = mark.name;
+    });
   }
 
   advanceFree(dt) {
@@ -569,6 +681,7 @@ export class Observatory {
     f.exposure = clamp(f.exposure * Math.exp(pull * share), 0.0006, 1.3);
     f.skyGain += (1.2 - f.skyGain) * share * 0.5;
     f.starGain += (0.9 - f.starGain) * share * 0.5;
+    f.diskDim += (1 - f.diskDim) * share * 0.5;
   }
 
   /** Chooses internal resolution from measured frame times: down quickly, up cautiously. */
@@ -651,8 +764,8 @@ export class Observatory {
     if (this.rays.visible) {
       this.rayClock += dt * 15;
       shot.rayClock = this.rayClock;
-      shot.diskGain *= 1 - 0.93 * this.rayMix;
-      shot.diskOpacity *= 1 - 0.985 * this.rayMix;
+      shot.diskGain *= 1 - 0.3 * this.rayMix;
+      shot.diskOpacity *= 1 - 0.9994 * this.rayMix;
       shot.skyGain *= 1 - 0.72 * this.rayMix;
       shot.starGain *= 1 - 0.6 * this.rayMix;
       shot.moon = 0;
@@ -661,6 +774,7 @@ export class Observatory {
     if (shot.r < 4 || shot.r > 130) shot.moon = 0;
     shot.fov = this.windowFov(shot.fov, this.mode === 'film');
     this.render(shot, elapsed);
+    this.annotate(shot);
 
     if (!this.lastReadout || now - this.lastReadout > 120) {
       this.lastReadout = now;
@@ -703,7 +817,9 @@ export class Observatory {
   start() {
     this.setMode('hero');
     this.heroClock = 0;
-    this.tools(window.innerWidth > 900);
+    this.open.explore = window.innerWidth > 900;
+    this.showTools();
+    document.fonts?.ready.then(() => this.fitPanel());
     const loop = (now) => {
       if (!this.stopped) this.tick(now);
       requestAnimationFrame(loop);

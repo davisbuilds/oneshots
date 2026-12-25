@@ -30,6 +30,11 @@ export function photonOrbitRadius(a, prograde = true) {
   return 2 * (1 + Math.cos((2 / 3) * Math.acos(prograde ? -a : a)));
 }
 
+/** Impact parameter in the equatorial plane at which light is just captured: it settles on the circular photon orbit. */
+export function captureEdge(a, prograde = true) {
+  return 3 * Math.sqrt(photonOrbitRadius(a, prograde)) + (prograde ? -a : a);
+}
+
 export function sphericalPhotonConstants(a, r) {
   const xi = -(r * r * r - 3 * r * r + a * a * r + a * a) / (a * (r - 1));
   const eta = (-(r ** 3) * (r ** 3 - 6 * r * r + 9 * r - 4 * a * a)) / (a * a * (r - 1) ** 2);

@@ -50,6 +50,7 @@ uniform sampler2D uForeDepth;
 uniform sampler2D uForeGlow;
 uniform float uForeDefaultDepth;
 uniform bool uForeAveraged;
+uniform bool uForeDiagram;
 
 uniform int uDebug;
 uniform float uWeight;
@@ -212,6 +213,8 @@ vec3 sky(vec3 world, vec3 dx, vec3 dy, vec2 screen, float shift, bool clean) {
     float crowd = smoothstep(0.02, 0.55, dot(galaxy.rgb, vec3(0.3, 0.5, 0.2)));
     float rich = 0.10 + 0.9 * crowd;
     vec3 stars = starLayer(d, gx, gy, motion, 11.0, 0.16, 7, 0.60, shift, galaxy.a) * 6.0;
+    float packed = smoothstep(0.004, 0.014, spread);
+    if (packed > 0.0) stars += starLayer(d, gx, gy, motion, 21.0, 0.34, 9, 0.46, shift, galaxy.a) * 2.6 * packed;
     stars += starLayer(d, gx, gy, motion, 31.0, 0.05 + 0.10 * crowd, 1, 0.55, shift, galaxy.a) * 3.4;
     stars += starLayer(d, gx, gy, motion, 83.0, 0.09 + 0.40 * crowd, 2, 0.46, shift, galaxy.a) * 1.1;
     stars += starLayer(d, gx, gy, motion, 171.0, 0.26 + 0.6 * crowd, 3, 0.42, shift, galaxy.a) * 0.42;
@@ -434,7 +437,7 @@ void main() {
     }
     if (vn.w > 0.0 && yn.w > uCaptureU) {
       captured = true;
-      if (forePending && distance(yn.xyz / yn.w, eye) > foreDepth) {
+      if (forePending && (uForeDiagram || distance(yn.xyz / yn.w, eye) > foreDepth)) {
         light += through * fore.rgb;
         through *= 1.0 - fore.a;
       }

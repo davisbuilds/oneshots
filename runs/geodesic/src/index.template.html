@@ -22,7 +22,7 @@
 
 <main id="hero">
   <h1>Geodesic</h1>
-  <p>Falling into a spinning black hole. Every ray of light here is integrated through curved spacetime as you watch.</p>
+  <p>Fall into a spinning black hole. Every point of light is traced through curved space while you watch.</p>
   <div class="actions">
     <button id="play-film" type="button">Play film</button>
     <button id="explore" type="button">Explore</button>
@@ -30,62 +30,72 @@
 </main>
 
 <div id="hud">
+  <svg id="notes" aria-hidden="true"></svg>
   <header>
-    <button id="home" type="button" title="Back to the opening view">Geodesic</button>
-    <span id="where"></span>
+    <div><button id="home" type="button" title="Back to the opening view">Geodesic</button> <span id="where"></span></div>
+    <p id="caption" aria-live="polite"></p>
   </header>
 
-  <dl id="telemetry" aria-label="Live telemetry">
+  <section id="telemetry" aria-label="Live telemetry"><dl>
     <div><dt>Distance <i>r / r<sub>s</sub></i></dt><dd id="t-r"></dd></div>
     <div><dt>Spin <i>a*</i></dt><dd id="t-a"></dd></div>
-    <div><dt>Orbital speed <i>v / c</i></dt><dd id="t-v"></dd></div>
+    <div><dt><span id="n-v"></span> <i>v / c</i></dt><dd id="t-v"></dd></div>
     <div><dt>Redshift <i>z</i></dt><dd id="t-z"></dd></div>
     <div><dt>Clock rate <i>dτ / dt</i></dt><dd id="t-c"></dd></div>
-  </dl>
+  </dl><p id="t-far"></p></section>
 
   <aside id="panel" aria-label="Instruments">
-    <fieldset>
+    <fieldset id="hole">
       <legend>Black hole</legend>
-      <label for="spin">Spin <output id="spin-out" for="spin"></output></label>
-      <input id="spin" type="range" min="0" max="0.998" step="0.001">
-    </fieldset>
-    <fieldset id="ray-tools">
-      <legend>Light rays</legend>
-      <button id="rays" type="button" class="switch" aria-pressed="false">Show light rays</button>
       <div class="extra">
-        <label for="ray-aim">Aim <output id="ray-aim-out" for="ray-aim"></output></label>
-        <input id="ray-aim" type="range" min="-9" max="9" step="0.05" value="0">
-        <label for="ray-spread">Spread <output id="ray-spread-out" for="ray-spread"></output></label>
-        <input id="ray-spread" type="range" min="0.05" max="10" step="0.05" value="8.5">
-        <label for="ray-tilt">Tilt <output id="ray-tilt-out" for="ray-tilt"></output></label>
-        <input id="ray-tilt" type="range" min="0" max="90" step="1" value="10">
-        <button id="ray-fire" type="button">Fire again</button>
-        <p id="ray-tally" aria-live="polite"></p>
+        <label for="spin">Spin <output id="spin-out" for="spin"></output></label>
+        <input id="spin" type="range" min="0" max="0.998" step="0.001">
       </div>
     </fieldset>
-    <fieldset>
-      <legend>Camera</legend>
-      <div class="choices" id="presets">
+    <fieldset id="light" data-fold>
+      <legend>Light rays</legend>
+      <div class="extra">
+        <button id="rays" type="button" class="switch" aria-pressed="false">Show light rays</button>
+        <div id="ray-tools">
+          <label for="ray-aim">Aim <output id="ray-aim-out" for="ray-aim"></output></label>
+          <input id="ray-aim" type="range" min="-9" max="9" step="0.05" value="-5.2">
+          <label for="ray-spread">Spread <output id="ray-spread-out" for="ray-spread"></output></label>
+          <input id="ray-spread" type="range" min="0.05" max="9" step="0.05" value="1.8">
+          <label for="ray-tilt">Tilt <output id="ray-tilt-out" for="ray-tilt"></output></label>
+          <input id="ray-tilt" type="range" min="0" max="90" step="1" value="10">
+          <button id="ray-fire" type="button">Fire again</button>
+          <ul id="ray-tally" aria-live="polite"></ul>
+        </div>
+      </div>
+    </fieldset>
+    <fieldset id="places" data-fold>
+      <legend>Go to</legend>
+      <div class="extra choices">
         <button type="button" data-preset="deep">Deep field</button>
         <button type="button" data-preset="plane">Disk plane</button>
         <button type="button" data-preset="polar">Polar view</button>
-        <button type="button" data-preset="skim">Photon sphere skim</button>
         <button type="button" data-preset="plunge">Plunge</button>
+        <button type="button" data-preset="skim">Photon sphere skim</button>
       </div>
-      <div class="segments" id="motion" role="group" aria-label="Camera motion">
+    </fieldset>
+    <fieldset id="motion" data-fold>
+      <legend>Camera motion</legend>
+      <div class="extra segments">
         <button type="button" data-motion="hover" aria-pressed="true">Hover</button>
         <button type="button" data-motion="orbit" aria-pressed="false">Orbit</button>
         <button type="button" data-motion="fall" aria-pressed="false">Fall</button>
       </div>
     </fieldset>
-    <fieldset>
+    <fieldset id="disk" data-fold>
       <legend>Disk</legend>
-      <label for="inclination">Inclination <output id="inclination-out" for="inclination"></output></label>
-      <input id="inclination" type="range" min="2" max="89" step="0.1">
-      <label for="temperature">Temperature <output id="temperature-out" for="temperature"></output></label>
-      <input id="temperature" type="range" min="500" max="6000" step="10">
-      <label for="turbulence">Turbulence <output id="turbulence-out" for="turbulence"></output></label>
-      <input id="turbulence" type="range" min="0" max="1.3" step="0.01">
+      <div class="extra">
+        <label for="inclination">Tilt <output id="inclination-out" for="inclination"></output></label>
+        <input id="inclination" type="range" min="2" max="89" step="0.1" aria-label="Disk inclination">
+        <label for="temperature">Hottest gas <output id="temperature-out" for="temperature"></output></label>
+        <input id="temperature" type="range" min="300" max="6000" step="10" aria-label="Disk temperature">
+        <label for="turbulence">Turbulence <output id="turbulence-out" for="turbulence"></output></label>
+        <input id="turbulence" type="range" min="0" max="1.3" step="0.01">
+      </div>
     </fieldset>
     <fieldset>
       <legend class="quiet">Picture</legend>
@@ -107,7 +117,7 @@
       <input id="scrub" type="range" min="0" step="0.01" aria-label="Film time">
       <ol id="chapters"></ol>
     </div>
-    <button id="mute" type="button" aria-pressed="false">Sound on</button>
+    <button id="mute" type="button" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.6L12 18.6V5.4L7.6 9.5z"/><path class="i-loud" d="M14.6 8.4a5 5 0 0 1 0 7.2M17 6a8.4 8.4 0 0 1 0 12"/><path class="i-quiet" d="M15 9.4l5.2 5.2M20.2 9.4L15 14.6"/></svg></button>
     <button id="tools" type="button" aria-pressed="true">Instruments</button>
     <button id="hide" type="button" title="H brings the interface back">Hide</button>
   </footer>

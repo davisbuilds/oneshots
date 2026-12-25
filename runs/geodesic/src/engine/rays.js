@@ -6,6 +6,16 @@ import { RAY_FRAGMENT, RAY_VERTEX, SHELL_FRAGMENT, SHELL_VERTEX } from './shader
 export const RAY_KINDS = { escaped: 0, captured: 1, orbited: 2 };
 const TAU = 2 * Math.PI;
 
+/** The point at distance reach from the origin on the straight line from p (inside) to q (outside). */
+function cutAt(p, q, reach) {
+  const d = q.map((v, i) => v - p[i]);
+  const dd = d.reduce((sum, v) => sum + v * v, 0);
+  const pd = p.reduce((sum, v, i) => sum + v * d[i], 0);
+  const pp = p.reduce((sum, v) => sum + v * v, 0);
+  const t = (-pd + Math.sqrt(Math.max(pd * pd - dd * (pp - reach * reach), 0))) / dd;
+  return p.map((v, i) => v + t * d[i]);
+}
+
 /**
  * One light ray launched forward in time from a drawing-space point.
  * The integrator runs photons backwards; Kerr is unchanged by reversing t and φ
@@ -43,7 +53,8 @@ export function launchRay(a, from, heading, { reach = 60, quality = 0.22 } = {})
       const n = [s * Math.cos(at), s * Math.sin(at), p.y[2]];
       swept += Math.acos(Math.min(1, Math.max(-1, n[0] * previous[0] + n[1] * previous[1] + n[2] * previous[2])));
       previous = n;
-      points.push(n.map((v) => v * Math.min(here, reach)));
+      const point = n.map((v) => v * Math.min(here, 1e5));
+      points.push(here > reach ? cutAt(points[points.length - 1], point, reach) : point);
       return here > reach;
     },
   });
@@ -58,7 +69,7 @@ export class RayFan {
     this.visible = false;
     this.group = new THREE.Group();
     this.group.matrixAutoUpdate = false;
-    this.settings = { count: 49, centre: 0, spread: 8.5, tilt: 0.18, azimuth: 0, distance: 30 };
+    this.settings = { count: 49, centre: -5.2, spread: 1.8, tilt: 0.18, azimuth: 0, distance: 30 };
     this.tally = { escaped: 0, captured: 0, orbited: 0 };
     this.key = '';
     this.uniforms = {
@@ -170,6 +181,21 @@ export class RayFan {
     wires.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(colours), 4));
     this.wires.geometry.dispose();
     this.wires.geometry = wires;
+  }
+
+  /** Points worth naming, in view space, for the spin and camera of the last frame drawn. */
+  landmarks(a, azimuth) {
+    const prograde = photonOrbitRadius(a, true);
+    const retrograde = photonOrbitRadius(a, false);
+    const on = (radius, turn) => [radius * Math.cos(azimuth + turn), radius * Math.sin(azimuth + turn), 0];
+    const marks = [
+      { name: 'Event horizon', at: [0, 0, horizonRadius(a)] },
+      { name: 'Last stable orbit', at: on(iscoRadius(a), 4.0) },
+      { name: retrograde - prograde > 0.5 ? 'Light can circle here, with the spin' : 'Light can circle here', at: on(prograde, 2.2) },
+    ];
+    if (retrograde - prograde > 0.5) marks.push({ name: 'and here, against it', at: on(retrograde, 1.75) });
+    const point = new THREE.Vector3();
+    return marks.map(({ name, at }) => ({ name, at: point.set(...at).applyMatrix4(this.group.matrix).toArray() }));
   }
 
   place(shot, camera, view) {

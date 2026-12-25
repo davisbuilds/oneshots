@@ -87,7 +87,7 @@ export const BASE_SHOT = {
   cardSize: 0.075,
   cardOffset: 0,
   readoutAlpha: 0,
-  readoutSize: 0.026,
+  readoutSize: 0.030,
   readoutSide: 0,
   readoutLift: 0,
   moon: 0,

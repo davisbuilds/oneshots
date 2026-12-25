@@ -1,8 +1,9 @@
 import { blackbodyTable } from '../physics/blackbody.js';
-import { azimuthOffset, circularOrbit, horizonRadius, iscoRadius, pageThorneFlux, photonOrbitRadius } from '../physics/kerr.js';
+import { azimuthOffset, horizonRadius, iscoRadius, photonOrbitRadius } from '../physics/kerr.js';
 import { criticalDirections } from '../physics/critical.js';
 import { cameraLegs, observerRates } from '../physics/observer.js';
 import { blueNoise } from './blue-noise.js';
+import { fluxTable } from './disk.js';
 import { GALAXY_FACE, NOISE_SLICE, PLASMA_LAYER } from './shaders/bake.js';
 import { FULLSCREEN_VERTEX } from './shaders/common.js';
 import { GEODESIC } from './shaders/geodesic.js';
@@ -46,35 +47,6 @@ export function orientation({ yaw = 0, pitch = 0, roll = 0 }) {
     right: right0.map((v, i) => cr * v + sr * up0[i]),
     up: up0.map((v, i) => cr * v - sr * right0[i]),
   };
-}
-
-/** Radial contrast of the photographed disk: 1 is the exact Page-Thorne flux, lower values compress it. */
-export const FLUX_CONTRAST = 1;
-/** Radial contrast of the disk's temperature: 1 is the exact effective temperature, flux ^ ¼. */
-export const TEMPERATURE_CONTRAST = 2;
-const IRRADIATED_FRACTION = 0.05;
-const REFERENCE_FLUX = Math.max(...Array.from({ length: 200 }, (_, i) => pageThorneFlux(0, 6 + i * 0.1)));
-
-/**
- * Disk state over x = r_in / r at fixed accretion rate. The flux is Page-Thorne
- * dissipation plus inner-disk light reprocessed by the outer disk (∝ η / r²),
- * in units of the Schwarzschild peak. Red holds the photographed brightness,
- * flux ^ FLUX_CONTRAST; green the uncompressed effective temperature, flux ^ ¼.
- */
-export function fluxTable(a, size) {
-  const rin = iscoRadius(a);
-  const efficiency = 1 - circularOrbit(a, rin).energy;
-  const data = new Float32Array(size * 4);
-  for (let i = 0; i < size; i++) {
-    const x = Math.max(i / (size - 1), 1e-3);
-    const r = rin / x;
-    const flux = pageThorneFlux(a, r) + (IRRADIATED_FRACTION * efficiency) / (r * r);
-    const edge = Math.min(1, (1 - x) * 18);
-    data[i * 4] = (flux / REFERENCE_FLUX) ** FLUX_CONTRAST * edge;
-    data[i * 4 + 1] = Math.max(flux / REFERENCE_FLUX, 1e-6) ** (0.25 * TEMPERATURE_CONTRAST);
-    data[i * 4 + 3] = 1;
-  }
-  return data;
 }
 
 function halton(index, base) {
@@ -171,6 +143,7 @@ export class Engine {
         uForeDepth: null,
         uForeGlow: null,
         uForeAveraged: false,
+        uForeDiagram: false,
         uForeDefaultDepth: 1e6,
         uExposure: 1,
         uDebug: 0,
@@ -499,6 +472,7 @@ export class Engine {
       u.uForeDepth.value = fore.distance;
       u.uForeGlow.value = fore.glow;
       u.uForeAveraged.value = fore.averaged;
+      u.uForeDiagram.value = shot.rayClock !== undefined;
       u.uForeDefaultDepth.value = fore.defaultDistance;
     }
     if (this.band < 1 && !ring) {
