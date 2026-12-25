@@ -48,7 +48,9 @@ export function orientation({ yaw = 0, pitch = 0, roll = 0 }) {
 
 /** Radial contrast of the photographed disk: 1 is the exact Page-Thorne flux, lower values compress it. */
 export const FLUX_CONTRAST = 0.62;
-const IRRADIATED_FRACTION = 0.16;
+/** Radial contrast of the disk's temperature: 1 is the exact effective temperature, flux ^ ¼. */
+export const TEMPERATURE_CONTRAST = 1.5;
+const IRRADIATED_FRACTION = 0.05;
 const REFERENCE_FLUX = Math.max(...Array.from({ length: 200 }, (_, i) => pageThorneFlux(0, 6 + i * 0.1)));
 
 /**
@@ -67,7 +69,7 @@ export function fluxTable(a, size) {
     const flux = pageThorneFlux(a, r) + (IRRADIATED_FRACTION * efficiency) / (r * r);
     const edge = Math.min(1, (1 - x) * 18);
     data[i * 4] = (flux / REFERENCE_FLUX) ** FLUX_CONTRAST * edge;
-    data[i * 4 + 1] = Math.max(flux / REFERENCE_FLUX, 1e-6) ** 0.25;
+    data[i * 4 + 1] = Math.max(flux / REFERENCE_FLUX, 1e-6) ** (0.25 * TEMPERATURE_CONTRAST);
     data[i * 4 + 3] = 1;
   }
   return data;
@@ -139,6 +141,7 @@ export class Engine {
         uTime: 0,
         uDiskGain: 1,
         uDiskT: 7000,
+        uFront: new THREE.Vector2(0, 0),
         uDiskOpacity: 2,
         uDiskHeight: 0.05,
         uDiskTurbulence: 0.6,
@@ -156,6 +159,8 @@ export class Engine {
         uSkyFrame: null,
         uSkyGain: 1,
         uStarGain: 1,
+        uTurn: new THREE.Vector3(),
+        uPan: new THREE.Vector4(),
         uTitle: new THREE.Vector4(),
         uTitleFrame: null,
         uHasForeground: false,
@@ -172,7 +177,7 @@ export class Engine {
         uSpin: 0,
         uTime: 0,
         uDiskRadii: new THREE.Vector2(6, 18),
-        uFine: 0,
+        uGrid: new THREE.Vector2(1024, 320),
       }),
       copy: this.pass(COPY, { uSource: null, uWeight: 1 }, true),
       resolve: this.pass(RESOLVE, { uSource: null, uExposure: 1 }),
@@ -229,6 +234,8 @@ export class Engine {
     this.ringScene.add(this.ringMesh);
     this.targets = null;
     this.foreground = null;
+    this.band = 1;
+    this.meter = { value: 0, sync: null, buffer: null, bytes: 0 };
   }
 
   pass(fragmentShader, uniforms, additive = false) {
@@ -399,7 +406,7 @@ export class Engine {
     const { uniforms } = this.passes.plasma;
     const inner = iscoRadius(shot.spin);
     uniforms.uSpin.value = shot.spin;
-    uniforms.uFine.value = width > 1200 ? 1 : 0;
+    uniforms.uGrid.value.set(width, height);
     uniforms.uTime.value = shot.time;
     uniforms.uDiskRadii.value.set(inner, shot.diskOuter);
     for (let i = 0; i < PLASMA_LAYERS; i++) {
@@ -421,7 +428,7 @@ export class Engine {
     const legs = cameraLegs(observer, view);
     const horizon = horizonRadius(a);
     const inside = shot.r <= horizon;
-    const azimuth = shot.phi + (inside ? 0 : azimuthOffset(a, shot.r));
+    const azimuth = shot.azimuth ?? shot.phi + (inside ? 0 : azimuthOffset(a, shot.r));
     u.uE0.value.fromArray(legs.e0);
     u.uRight.value.fromArray(legs.right);
     u.uUp.value.fromArray(legs.up);
@@ -436,6 +443,7 @@ export class Engine {
     u.uTime.value = shot.time;
     u.uDiskGain.value = shot.diskGain;
     u.uDiskT.value = shot.diskTemperature;
+    u.uFront.value.set(shot.diskFront ?? 0, shot.diskFrontGain ?? 0);
     u.uDiskOpacity.value = shot.diskOpacity;
     u.uDiskHeight.value = shot.diskHeight;
     u.uDiskTurbulence.value = shot.diskTurbulence;
@@ -455,7 +463,7 @@ export class Engine {
     return camera;
   }
 
-  renderSample(shot, quality, { jitter = [0, 0], stratum = 0, target = this.targets.sample, debug = 0, ring = false } = {}) {
+  renderSample(shot, quality, { jitter = [0, 0], stratum = 0, target = this.targets.sample, debug = 0, ring = false, keep = false } = {}) {
     const u = this.passes.geodesic.uniforms;
     const camera = this.applyShot(shot, quality);
     u.uResolution.value.set(this.targets.w, this.targets.h);
@@ -470,6 +478,15 @@ export class Engine {
       u.uForeGlow.value = this.foreground.glow;
       u.uForeDefaultDepth.value = this.foreground.defaultDistance;
     }
+    if (this.band < 1 && !ring) {
+      target.scissorTest = false;
+      this.renderer.setRenderTarget(target);
+      this.renderer.setClearColor(0x000000, 1);
+      if (!keep) this.renderer.clear(true, false, false);
+      const tall = Math.ceil(this.targets.h * this.band) + 2;
+      target.scissor.set(0, Math.floor((this.targets.h - tall) / 2), this.targets.w, tall);
+    }
+    target.scissorTest = this.band < 1;
     if (ring) {
       this.renderer.setRenderTarget(target);
       this.renderer.render(this.ringScene, this.screenCamera);
@@ -479,23 +496,35 @@ export class Engine {
     return camera;
   }
 
-  /**
-   * Lays a ribbon a few pixels wide over the exact critical curve. Higher-order
-   * images pile up there in rings thinner than a pixel, so that is where extra
-   * samples go. Returns false when there is no usable curve on screen.
-   */
-  placeRing(camera) {
-    if (camera.inside) return false;
-    const { w, h } = this.targets;
+  /** Pixel positions of the critical curve, or null when it is not wholly in front of the camera. */
+  criticalPixels(camera) {
+    if (camera.inside) return null;
+    const { h } = this.targets;
     const points = criticalDirections(camera.observer, camera.legs, RING_SAMPLES).map(
       (d) => d && d[2] > 0.08 && [((d[0] / d[2]) * 0.5 * h) / camera.tan, ((d[1] / d[2]) * 0.5 * h) / camera.tan],
     );
-    if (points.some((p) => !p || !Number.isFinite(p[0] + p[1]))) return false;
+    return points.some((p) => !p || !Number.isFinite(p[0] + p[1])) ? null : points;
+  }
+
+  /**
+   * Lays a ribbon a few pixels wide over the exact critical curve. Higher-order
+   * images pile up there in rings thinner than a pixel, so that is where extra
+   * samples go. One ribbon serves the whole frame and covers the curve's motion
+   * while the shutter is open: every pixel in it must receive every extra
+   * sample. Returns false when there is no usable curve on screen.
+   */
+  placeRing([open, middle, shut]) {
+    const { w, h } = this.targets;
+    const points = this.criticalPixels(middle);
+    const ends = [open, shut].map((camera) => this.criticalPixels(camera));
+    if (!points || ends.includes(null)) return false;
     const xs = points.map((p) => p[0]);
     const ys = points.map((p) => p[1]);
     const radius = 0.25 * (Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys));
     if (radius < 10) return false;
-    const reach = Math.min(2.5 + 0.02 * radius, 10, 0.3 * radius);
+    const drift = Math.max(...points.map((p, i) => Math.max(...ends.map((e) => Math.hypot(e[i][0] - p[0], e[i][1] - p[1])))));
+    const reach = Math.min(2.5 + 0.02 * radius, 10, 0.3 * radius) + drift;
+    if (reach > 0.6 * radius) return false;
     const data = this.ringPositions.array;
     points.forEach((p, i) => {
       const before = points[(i + RING_POINTS - 1) % RING_POINTS];
@@ -513,16 +542,31 @@ export class Engine {
 
   /** Refines the ribbon in place: the target already holds the mean of n samples and ends as the mean of n + extra. */
   refineRing(shotAt, quality, n, extra, target, frame) {
+    if (!this.placeRing([0, 0.5, 1].map((x) => this.applyShot(shotAt(x), quality)))) return;
     for (let i = 0; i < extra; i++) {
       const shot = shotAt((i + 0.5) / extra);
-      const camera = this.applyShot(shot, quality);
-      if (!this.placeRing(camera)) return;
       this.ring.material.blendAlpha = i === 0 ? n / (n + extra) : 1;
       this.passes.geodesic.uniforms.uWeight.value = 1 / (n + extra);
       const jitter = [halton(n + i + 1, 2) - 0.5, halton(n + i + 1, 3) - 0.5];
       this.renderSample(shot, quality, { jitter, stratum: ((i + 0.5) / extra + frame * 0.61803398875) % 1, target, ring: true });
       this.passes.geodesic.uniforms.uWeight.value = 1;
     }
+  }
+
+  /** Camera rotation during one of n samples: about the hole (world axes) and of the lens itself (camera axes, then zoom). */
+  setFlow(open, shut, n) {
+    const u = this.passes.geodesic.uniforms;
+    const wrap = (x) => x - 2 * Math.PI * Math.round(x / (2 * Math.PI));
+    const at = (s) => s.azimuth ?? s.phi;
+    const dPhi = wrap(at(shut) - at(open)) / n;
+    const dTheta = (shut.theta - open.theta) / n;
+    const azimuth = at(open) + (open.azimuth === undefined && open.r > horizonRadius(open.spin) ? azimuthOffset(open.spin, open.r) : 0);
+    u.uTurn.value.set(-dTheta * Math.sin(azimuth), dTheta * Math.cos(azimuth), dPhi);
+    const p = orientation(open);
+    const q = orientation(shut);
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const zoom = Math.log(Math.tan((shut.fov * Math.PI) / 360) / Math.tan((open.fov * Math.PI) / 360));
+    u.uPan.value.set(dot(q.up, p.forward) / n, dot(q.right, p.forward) / -n, dot(q.right, p.up) / n, zoom / n);
   }
 
   /** Renders one displayed frame from samples of shotAt(x), x in [0, 1) across the shutter. */
@@ -539,6 +583,7 @@ export class Engine {
     }
     if (shot.diskGain > 0) this.renderPlasma(shot, quality.plasma ?? [768, 256]);
     if (n === 1) {
+      this.setFlow(shotAt(0), shotAt(1), 1);
       camera = this.renderSample(shot, quality, { stratum: (frame * 0.61803398875) % 1 });
       if (quality.ring) this.refineRing(shotAt, quality, 1, quality.ring, this.targets.sample, frame);
       this.finish(shot, this.targets.sample, frame);
@@ -547,7 +592,9 @@ export class Engine {
     this.renderer.setRenderTarget(this.targets.sum);
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.clear(true, false, false);
+    this.setFlow(shotAt(0), shotAt(1), n);
     const { copy } = this.passes;
+    this.targets.sum.scissorTest = false;
     for (let i = 0; i < n; i++) {
       shot = shotAt((i + 0.5) / n);
       const jitter = [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5];
@@ -560,6 +607,62 @@ export class Engine {
     shot = shotAt(0.5);
     this.finish(shot, this.targets.sum, frame);
     return { shot, camera };
+  }
+
+  /**
+   * Adds sample k (counted from 0) of a still picture to the running mean, so
+   * a paused view keeps refining instead of being rendered once at low quality.
+   */
+  refineStill(shot, quality, k, frame) {
+    const { sum } = this.targets;
+    if (k === 0 && shot.diskGain > 0) this.renderPlasma(shot, quality.plasma ?? [768, 256]);
+    const jitter = k === 0 ? [0, 0] : [halton(k, 2) - 0.5, halton(k, 3) - 0.5];
+    const { uWeight } = this.passes.geodesic.uniforms;
+    this.ring.material.blendAlpha = k / (k + 1);
+    uWeight.value = 1 / (k + 1);
+    const plain = this.passes.geodesic;
+    if (k > 0) this.passes.geodesic = this.ring;
+    const camera = this.renderSample(shot, quality, { jitter, stratum: (k * 0.61803398875) % 1, target: sum, keep: k > 0 });
+    this.passes.geodesic = plain;
+    uWeight.value = 1;
+    this.finish(shot, sum, frame);
+    return { shot, camera };
+  }
+
+  /** Mean displayed luminance of an earlier frame, read back without stalling the GPU. */
+  readMeter() {
+    const { gl, meter } = this;
+    const source = this.targets.down[BLOOM_LEVELS - 1];
+    if (meter.sync) {
+      const state = gl.clientWaitSync(meter.sync, 0, 0);
+      if (state === gl.TIMEOUT_EXPIRED) return meter.value;
+      gl.deleteSync(meter.sync);
+      meter.sync = null;
+      const data = new Float32Array(meter.bytes / 4);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, meter.buffer);
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, data);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += Math.min(0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2], 8) ** 0.5;
+      meter.value = (sum / (data.length / 4)) ** 2;
+      meter.serial = (meter.serial ?? 0) + 1;
+    }
+    const bytes = source.width * source.height * 16;
+    if (!meter.buffer || meter.bytes !== bytes) {
+      if (meter.buffer) gl.deleteBuffer(meter.buffer);
+      meter.buffer = gl.createBuffer();
+      meter.bytes = bytes;
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, meter.buffer);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_COPY);
+    }
+    this.renderer.setRenderTarget(source);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, meter.buffer);
+    gl.readPixels(0, 0, source.width, source.height, gl.RGBA, gl.FLOAT, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    meter.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    this.renderer.setRenderTarget(null);
+    return meter.value;
   }
 
   finish(shot, source, frame) {
@@ -601,7 +704,7 @@ export class Engine {
     f.uWide.value = t.up[2].texture;
     f.uStreak.value = t.streak.texture;
     f.uResolution.value.set(this.width, this.height);
-    f.uBloom.value.set(0.055 * shot.bloom, 0.013 * shot.bloom, shot.streak, 1);
+    f.uBloom.value.set(0.042 * shot.bloom, 0.009 * shot.veil, shot.streak, 1);
     f.uFringe.value = shot.fringe;
     f.uVignette.value = shot.vignette;
     f.uGrain.value = shot.grain;

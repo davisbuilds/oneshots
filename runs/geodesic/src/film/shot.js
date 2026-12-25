@@ -41,7 +41,7 @@ export function titleFrame(theta, phi, roll = 0) {
   );
 }
 
-export const SKY = { theta: Math.PI / 2 + 0.06, phi: Math.PI, roll: 0.5 };
+export const SKY = { theta: Math.PI / 2 + 0.06, phi: Math.PI, roll: 1.05 };
 
 export const BASE_SHOT = {
   time: 0,
@@ -56,8 +56,10 @@ export const BASE_SHOT = {
   roll: 0,
   fov: 32,
   diskGain: 0.34,
-  diskTemperature: 2600,
-  diskOpacity: 7,
+  diskTemperature: 2750,
+  diskFront: 0,
+  diskFrontGain: 0,
+  diskOpacity: 16,
   diskHeight: 0.014,
   diskTurbulence: 0.85,
   diskOuter: 18,
@@ -72,11 +74,12 @@ export const BASE_SHOT = {
   titleFrame: titleFrame(Math.PI / 2, Math.PI),
   exposure: 1,
   bloom: 1,
+  veil: 1,
   streak: 0.05,
-  fringe: 0.0016,
+  fringe: 0.0008,
   vignette: 0.35,
   grain: 0.012,
-  saturation: 1.12,
+  saturation: 1.26,
   hueKeep: 0.92,
   fade: 1,
   flash: 0,

@@ -9,17 +9,20 @@ uniform vec3 uSunColor[3];
 uniform float uAmbient;
 uniform float uGain;
 
-float relief(vec3 p) {
-  return textureLod(uNoise, p * 0.45, 0.0).g * 0.55 + textureLod(uNoise, p * 1.37 + 0.2, 0.0).g * 0.24
-    + textureLod(uNoise, p * 3.9 + 0.5, 0.0).g * 0.11 + textureLod(uNoise, p * 10.7, 0.0).g * 0.05;
+float relief(vec3 p, float fine) {
+  return textureLod(uNoise, p * 0.45, 0.0).g * 0.30 + textureLod(uNoise, p * 1.37 + 0.2, 0.0).g * 0.22
+    + textureLod(uNoise, p * 3.9 + 0.5, 0.0).g * 0.10 * fine + textureLod(uNoise, p * 10.7, 0.0).g * 0.034 * fine * fine;
 }
 vec3 bumped(vec3 n, vec3 p, float strength) {
-  const float e = 0.006;
-  float c = relief(p);
-  vec3 g = vec3(relief(p + vec3(e, 0, 0)), relief(p + vec3(0, e, 0)), relief(p + vec3(0, 0, e))) - c;
+  float pixel = length(fwidth(p));
+  float fine = smoothstep(0.03, 0.004, pixel);
+  float e = clamp(pixel, 0.004, 0.03);
+  float c = relief(p, fine);
+  vec3 g = vec3(relief(p + vec3(e, 0, 0), fine), relief(p + vec3(0, e, 0), fine), relief(p + vec3(0, 0, e), fine)) - c;
   g -= n * dot(g, n);
   return normalize(n - g / e * strength);
 }
+/** Three broad sources stand for the disk, which fills tens of degrees of the moon's sky, so the terminator is soft. */
 vec3 shade(vec3 n, vec3 v, vec3 albedo, float rough, float open, float glow, vec3 deep) {
   vec3 sum = vec3(0.0);
   for (int i = 0; i < 3; i++) {
@@ -30,13 +33,12 @@ vec3 shade(vec3 n, vec3 v, vec3 albedo, float rough, float open, float glow, vec
     float nh = max(dot(n, h), 0.0);
     float d = a * a / (3.1416 * pow(nh * nh * (a * a - 1.0) + 1.0, 2.0));
     float f = 0.03 + 0.97 * pow(1.0 - max(dot(h, v), 0.0), 5.0);
-    float lit = max(nl, 0.0);
+    float lit = pow(clamp((nl + 0.42) / 1.42, 0.0, 1.0), 1.7);
     float through = pow(clamp(dot(-v, l) * 0.5 + 0.5, 0.0, 1.0), 6.0);
-    float wrap = pow(clamp((nl + 0.35) / 1.35, 0.0, 1.0), 2.0);
-    sum += uSunColor[i] * (albedo * lit + min(d * f, 8.0) * lit * 0.8 + deep * (wrap * 0.05 + 0.018 * through) * glow) * open;
+    sum += uSunColor[i] * (albedo * lit + min(d * f, 3.0) * lit * 0.35 + deep * (lit * 0.05 + 0.012 * through) * glow) * open;
   }
   vec3 sky = textureLod(uGalaxy, uToSky * n, 6.0).rgb;
-  return (sum + albedo * sky * uAmbient * (0.3 + 0.7 * open)) * uGain;
+  return (sum + albedo * (sky + vec3(0.0016, 0.0021, 0.0032)) * uAmbient * (0.3 + 0.7 * open)) * uGain;
 }
 `;
 
@@ -74,19 +76,21 @@ void main() {
   vec3 view = normalize(uEyeToBody * -vView);
   float depth = clamp(1.0 - length(vHome), 0.0, 1.0);
   float skin = smoothstep(0.35, 0.65, vSkin);
-  vec3 n = bumped(normalize(vNormal), vHome, mix(0.10, 0.13, skin));
+  vec3 n = bumped(normalize(vNormal), vHome, mix(0.13, 0.12, skin));
   vec4 broad = textureLod(uNoise, vHome * 0.31 + 0.11, 0.0);
   vec4 patchy = textureLod(uNoise, vHome * 0.83 + (broad.rgb - 0.5) * 0.4, 0.0);
   vec4 grit = textureLod(uNoise, vHome * 4.1, 0.0);
-  float dirt = smoothstep(0.40, 0.72, broad.g * 0.5 + patchy.g * 0.35 + grit.g * 0.2);
-  float veins = pow(smoothstep(0.80, 0.97, 1.0 - abs(patchy.a - 0.5) * 3.2), 3.0);
-  vec3 old = mix(vec3(0.70, 0.75, 0.82), vec3(0.21, 0.205, 0.215), dirt);
-  old = mix(old, vec3(0.70, 0.82, 0.95), veins * 0.7);
-  vec3 fresh = mix(vec3(0.42, 0.56, 0.74), vec3(0.80, 0.88, 0.98), smoothstep(0.35, 0.8, patchy.g));
-  vec3 albedo = mix(fresh, old, skin);
-  float open = mix(exp(-depth * 7.0), 1.0, skin);
+  float dirt = smoothstep(0.40, 0.70, broad.g * 0.5 + patchy.g * 0.3 + grit.g * 0.2);
+  float veins = pow(smoothstep(0.86, 0.99, 1.0 - abs(patchy.a - 0.5) * 3.2), 3.0);
+  vec3 old = mix(vec3(0.62, 0.62, 0.63), vec3(0.25, 0.235, 0.225), dirt);
+  old = mix(old, vec3(0.80, 0.86, 0.94), veins * 0.6);
+  float bed = dot(vHome, normalize(vec3(0.35, 0.25, 0.9))) * 26.0 + (broad.r - 0.5) * 9.0 + (patchy.r - 0.5) * 2.0;
+  float strata = smoothstep(-0.6, 0.7, sin(bed) + 0.6 * sin(bed * 2.7 + 1.0));
+  vec3 fresh = mix(vec3(0.46, 0.48, 0.52), vec3(0.84, 0.90, 0.97), 0.65 * strata + 0.35 * smoothstep(0.35, 0.8, patchy.g));
+  vec3 albedo = mix(fresh, old, skin) * (0.86 + 0.28 * grit.r);
+  float open = mix(exp(-depth * 4.0), 1.0, skin);
   float glow = mix(exp(-depth * 6.0) * (0.3 + 1.4 * patchy.r), 0.0, skin);
-  float rough = mix(0.30, 0.55, skin) + 0.18 * (grit.r - 0.5);
+  float rough = mix(0.42, 0.66, skin) + 0.14 * (grit.r - 0.5);
   outColor = vec4(shade(n, view, albedo, rough, open, glow, vec3(0.46, 0.47, 0.50)), 1.0);
   outDistance = vec4(length(vView), 0.0, 0.0, 1.0);
 }`;
@@ -130,56 +134,86 @@ void main() {
   vec3 view = normalize(uEyeToBody * -vView);
   vec3 n = bumped(normalize(vNormal), vHome, 0.05);
   float tone = textureLod(uNoise, vHome, 0.0).g;
-  outColor = vec4(shade(n, view, mix(vec3(0.30, 0.32, 0.36), vec3(0.74, 0.82, 0.92), tone), 0.42, 1.0, 0.35, vec3(0.46, 0.47, 0.50)), 1.0);
+  outColor = vec4(shade(n, view, mix(vec3(0.24, 0.235, 0.24), vec3(0.66, 0.68, 0.72), tone), 0.55, 1.0, 0.35, vec3(0.46, 0.47, 0.50)), 1.0);
   outDistance = vec4(length(vView), 0.0, 0.0, 1.0);
 }`;
 
 export const TAIL_VERTEX = /* glsl */ `
 precision highp float;
 in vec3 position;
-in vec2 grain;
 uniform mat4 modelViewMatrix;
 uniform mat4 projectionMatrix;
-uniform vec2 uResolution;
-uniform float uDrift;
-uniform vec3 uSun[3];
-uniform vec3 uSunColor[3];
-uniform float uGain;
-uniform mat3 uEyeToBody;
-out vec3 vLight;
-out float vDistance;
+out vec3 vView;
 void main() {
-  vec3 p = position;
-  p += vec3(0.05, -0.10, 0.03) * sin(uDrift * (0.6 + grain.y) + grain.y * 40.0) * (0.2 + grain.x);
-  vec4 view = modelViewMatrix * vec4(p, 1.0);
+  vec4 view = modelViewMatrix * vec4(position, 1.0);
+  vView = view.xyz;
   gl_Position = projectionMatrix * view;
-  float size = length(modelViewMatrix[0].xyz) * mix(0.004, 0.020, grain.x) * (0.4 + 1.6 * grain.y * grain.y);
-  float pixels = size * projectionMatrix[1][1] / max(-view.z, 1e-5) * uResolution.y;
-  float drawn = clamp(pixels, 1.5, 40.0);
-  gl_PointSize = drawn;
-  vDistance = length(view.xyz);
-  vec3 toEye = normalize(uEyeToBody * -view.xyz);
-  vec3 sum = vec3(0.0);
-  for (int i = 0; i < 3; i++) {
-    float forward = max(dot(-toEye, uSun[i]), 0.0);
-    sum += uSunColor[i] * (0.10 + 0.9 * pow(forward, 5.0));
-  }
-  float thin = pow(1.0 - grain.x, 1.3) * smoothstep(1.2, 4.2, vDistance);
-  vLight = sum * vec3(0.72, 0.90, 1.12) * thin * min(1.0, pixels * pixels / (drawn * drawn)) * uGain
-    * mix(0.20, 0.10, smoothstep(0.0, 0.35, grain.x)) * (grain.y > 0.99 ? 5.0 : 1.0);
 }`;
 
+/**
+ * Vapour and ice dust leaving the moon, marched in the moon's own frame (unit = one moon radius).
+ * Light arrives along +x from the disk, so grains between the lens and the hole scatter it forward,
+ * and the moon draws its shadow through them.
+ */
 export const TAIL_FRAGMENT = /* glsl */ `${HEADER}
 out vec4 outColor;
-in vec3 vLight;
-in float vDistance;
+in vec3 vView;
+uniform mat3 uEyeToBody;
+uniform vec4 uOrigin;
+uniform vec3 uBoxLow;
+uniform vec3 uBoxHigh;
 uniform sampler2D uSolid;
+uniform sampler2D uDither;
+uniform sampler3D uNoise;
+uniform float uStratum;
+uniform float uDrift;
+uniform float uGain;
+uniform vec3 uSun[3];
+uniform vec3 uSunColor[3];
+
+float vapour(vec3 p) {
+  float behind = max(-p.y, 0.0);
+  float s = pow(behind / 11.5, 0.8);
+  float width = 0.62 + 1.15 * s;
+  vec2 q = vec2(p.x - 2.6 * s * s + 0.15, p.z * 1.7) / width;
+  float d2 = dot(q, q);
+  if (d2 > 5.0) return 0.0;
+  vec3 w = vec3(q.x * 0.17 + 0.1 * sin(p.y * 0.23), p.y * 0.034 + uDrift * 0.03, q.y * 0.17 + 0.4);
+  vec4 broad = textureLod(uNoise, w, 0.0);
+  vec4 fine = textureLod(uNoise, w * vec3(3.1, 2.3, 3.1) + (broad.rga - 0.5) * 0.35, 0.0);
+  float strands = 0.55 * (broad.g - 0.586) + 0.75 * (fine.g - 0.586) + 0.35 * (broad.a - 0.5);
+  float envelope = exp(-1.5 * d2) * pow(max(1.0 - s, 0.0), 1.6) * smoothstep(1.2, -0.9, p.y);
+  float stream = max(envelope * (1.0 + 5.5 * strands) - 0.10 * (1.0 - 3.0 * strands), 0.0) / (width * width);
+  float r = length(p);
+  float coma = 0.35 * exp(-max(r - 1.0, 0.0) * 2.6) * (0.4 + 1.6 * fine.r);
+  return stream + coma;
+}
+
 void main() {
+  vec3 ray = normalize(vView);
+  vec3 d = uEyeToBody * ray;
+  vec3 o = uOrigin.xyz;
+  vec3 inv = 1.0 / (d + vec3(equal(d, vec3(0.0))) * 1e-6);
+  vec3 a = (uBoxLow - o) * inv, b = (uBoxHigh - o) * inv;
+  vec3 lo = min(a, b), hi = max(a, b);
+  float t0 = max(max(lo.x, max(lo.y, lo.z)), 0.0);
+  float t1 = min(hi.x, min(hi.y, hi.z));
   float solid = texelFetch(uSolid, ivec2(gl_FragCoord.xy), 0).r;
-  if (solid > 0.0 && solid < vDistance) discard;
-  vec2 q = gl_PointCoord * 2.0 - 1.0;
-  float fall = max(1.0 - dot(q, q), 0.0);
-  outColor = vec4(vLight * fall * fall, 0.0);
+  if (solid > 0.0) t1 = min(t1, solid / uOrigin.w);
+  if (t1 <= t0) discard;
+  const int STEPS = 22;
+  float dither = fract(texelFetch(uDither, ivec2(gl_FragCoord.xy) & 63, 0).r + uStratum);
+  float dt = (t1 - t0) / float(STEPS);
+  float sum = 0.0;
+  for (int i = 0; i < STEPS; i++) {
+    float t = t0 + (float(i) + dither) * dt;
+    vec3 p = o + d * t;
+    float shadow = p.x > 0.0 ? smoothstep(0.86, 1.06 + 0.10 * p.x, length(p.yz)) : 1.0;
+    sum += vapour(p) * (0.08 + 0.92 * shadow) * smoothstep(0.1, 1.6, t);
+  }
+  vec3 light = vec3(0.0);
+  for (int i = 0; i < 3; i++) light += uSunColor[i] * (0.10 + 0.55 * pow(max(dot(d, uSun[i]), 0.0), 4.0));
+  outColor = vec4(light * vec3(0.92, 1.0, 1.10) * sum * dt * 0.055 * uGain, 0.0);
 }`;
 
 export const RAY_VERTEX = /* glsl */ `

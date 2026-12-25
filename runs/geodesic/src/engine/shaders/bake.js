@@ -106,7 +106,7 @@ void main() {
       float bulge = 4.6 * exp(-length(p * vec3(1.0, 1.0, 1.55)) / 0.52) + 0.30 * exp(-length(p * vec3(1.0, 1.0, 1.9)) / 1.5);
       float young = exp(-R / 4.8) * exp(-height / 0.10) * pow(arms, 2.0);
       float disk = 0.24 * exp(-R / 3.0) * exp(-height / 0.20) * (0.25 + 1.2 * arms);
-      emission = bulge * vec3(1.0, 0.67, 0.36) + disk * vec3(1.0, 0.82, 0.62);
+      emission = bulge * vec3(1.0, 0.80, 0.58) + disk * vec3(0.96, 0.92, 0.86);
       if (height < 0.75) {
         float scale = 0.9 / (0.35 + 0.35 * t);
         vec3 w = p * vec3(0.62, 0.62, 1.25) * scale + float(i) * 0.137;
@@ -122,7 +122,8 @@ void main() {
         emission += young * vec3(0.50, 0.70, 1.20) * 0.30 * smoothstep(0.42, 0.75, n2.g * 0.6 + n1.r * 0.4);
         float hii = lane * pow(smoothstep(0.66, 0.90, n2.g * 0.55 + n3.g * 0.45), 2.0) * arms;
         emission += hii * vec3(0.95, 0.15, 0.22) * 0.55 * exp(-R / 6.0);
-        vec3 tau = column * vec3(0.62, 1.0, 1.62);
+        vec3 tau = column * vec3(0.74, 1.0, 1.36);
+        emission += (bulge * vec3(1.0, 0.84, 0.66) + disk * 2.0 * vec3(0.90, 0.95, 1.05)) * lane * (0.35 * smoothstep(0.50, 0.95, n4.a * 0.5 + n3.a * 0.5) + 0.9 * pow(n2.a, 3.0));
         light += through * emission * dt * exp(-0.5 * tau);
         light += through * (1.0 - exp(-tau)) * vec3(0.0075, 0.0046, 0.0034);
         through *= exp(-tau);
@@ -133,11 +134,10 @@ void main() {
     t *= ratio;
   }
   vec3 gas = vec3(0.0);
-  gas += nebula(d, normalize(vec3(0.55, 0.62, 0.40)), 0.30, 0.17) * vec3(0.33, 0.06, 0.095);
-  gas += nebula(d, normalize(vec3(0.52, 0.66, 0.36)), 0.22, 0.61) * vec3(0.03, 0.115, 0.14);
-  gas += nebula(d, normalize(vec3(0.30, -0.78, -0.42)), 0.36, 0.83) * vec3(0.045, 0.09, 0.22);
-  gas += nebula(d, normalize(vec3(-0.72, 0.20, 0.55)), 0.34, 0.37) * vec3(0.22, 0.07, 0.14);
-  gas += nebula(d, normalize(vec3(-0.45, -0.60, 0.66)), 0.26, 0.93) * vec3(0.04, 0.12, 0.13);
+  gas += nebula(d, normalize(vec3(0.62, 0.70, 0.22)), 0.34, 0.17) * vec3(0.110, 0.030, 0.036);
+  gas += nebula(d, normalize(vec3(0.58, 0.74, 0.18)), 0.26, 0.61) * vec3(0.012, 0.034, 0.042);
+  gas += nebula(d, normalize(vec3(0.30, -0.78, -0.42)), 0.42, 0.83) * vec3(0.022, 0.036, 0.070);
+  gas += nebula(d, normalize(vec3(-0.72, 0.20, 0.16)), 0.36, 0.37) * vec3(0.080, 0.028, 0.040);
   light = light * 0.62 + gas * through + vec3(0.0010, 0.0012, 0.0018);
   float luma = dot(light, vec3(0.2126, 0.7152, 0.0722));
   light = mix(vec3(luma), light, 0.80) * clamp(pow(luma / 0.17, 0.55), 0.0, 2.4);
@@ -158,11 +158,17 @@ uniform float uLayer;
 uniform float uSpin;
 uniform float uTime;
 uniform vec2 uDiskRadii;
-uniform float uFine;
+uniform vec2 uGrid;
 
 const float LIFE = 52.0;
 const float TAU = 6.28318530717959;
-vec4 noise(vec3 p) { return textureLod(uNoise, p, 0.0); }
+
+/** Noise at a frequency per turn and per e-fold of radius, blurred just enough for the grid it is baked on. */
+vec4 strand(float turn, float lr, float z, vec2 frequency, vec2 bend) {
+  float span = log(uDiskRadii.y / uDiskRadii.x);
+  float cell = max(frequency.x / uGrid.x, frequency.y * span / uGrid.y) * 128.0;
+  return textureLod(uNoise, vec3(turn * frequency.x, lr * frequency.y, z) + vec3(bend, 0.0), max(log2(cell) + 0.35, 0.0));
+}
 
 void main() {
   float lr = mix(log(uDiskRadii.x), log(uDiskRadii.y), vUv.y);
@@ -177,17 +183,19 @@ void main() {
     float seed = mod(floor(c) * 2.0 + float(i), 61.0);
     float weight = 1.0 - abs(2.0 * age - 1.0);
     float turn = vUv.x - (omega * (age - 0.2) * LIFE - 2.4 * lr) / TAU;
-    vec3 q = vec3(turn, lr, uLayer * 0.05 + seed * 0.371 + age * 0.06);
-    vec4 big = noise(vec3(q.x, q.y * 0.42 + seed * 0.17, q.z));
-    vec2 bend = (big.ra - 0.5) * vec2(0.16, 0.20);
-    vec4 mid = noise(vec3(q.x * 2.0, q.y * 1.45, q.z * 1.6 + 0.3) + vec3(bend, 0.0));
-    vec2 curl = bend * 2.0 + (mid.ra - 0.5) * vec2(0.10, 0.16);
-    vec4 fine = noise(vec3(q.x * 5.0, q.y * 4.3, q.z * 2.6 + 0.7) + vec3(curl, 0.0));
-    vec4 thin = noise(vec3(q.x * 9.0, q.y * 11.0, q.z * 4.0 + 0.1) + vec3(curl * 2.2, 0.0));
-    vec4 hair = uFine > 0.0 ? noise(vec3(q.x * 17.0, q.y * 27.0, q.z * 7.0 + 0.5) + vec3(curl * 3.6, 0.0)) : vec4(0.586);
-    float ridge = 0.42 * (big.g - 0.586) + 0.46 * (mid.g - 0.586) + 0.32 * (fine.g - 0.586) + 0.19 * (thin.g - 0.586) + uFine * 0.15 * (hair.g - 0.586);
-    float body = 0.55 * (big.a - 0.5) + 0.35 * (mid.a - 0.5);
-    sum += weight * vec3((ridge + body) * 10.5, (mid.r + fine.a - 1.0) * 8.0, (big.r - 0.5) * 12.0);
+    float z = uLayer * 0.05 + seed * 0.371 + age * 0.06;
+    vec4 big = strand(turn, lr, z, vec2(1.0, 0.34), vec2(0.0, seed * 0.17));
+    vec2 bend = (big.ra - 0.5) * vec2(0.30, 0.34);
+    vec4 arms = strand(turn, lr, z * 1.3 + 0.3, vec2(1.0, 1.15), bend);
+    vec2 curl = bend + (arms.ra - 0.5) * vec2(0.22, 0.30);
+    vec4 mid = strand(turn, lr, z * 1.9 + 0.6, vec2(3.0, 3.1), curl);
+    vec2 fold = curl * 1.7 + (mid.ra - 0.5) * vec2(0.16, 0.26);
+    vec4 fine = strand(turn, lr, z * 3.1 + 0.1, vec2(5.0, 9.5), fold);
+    vec4 thin = strand(turn, lr, z * 5.0 + 0.5, vec2(7.0, 27.0), fold * 1.6);
+    float patchy = smoothstep(0.34, 0.66, mid.a);
+    float ridge = 0.95 * (arms.g - 0.586) + 0.42 * (mid.g - 0.586) + (0.16 + 0.42 * patchy) * (fine.g - 0.586) + (0.10 + 0.34 * (1.0 - patchy)) * (thin.g - 0.586);
+    float body = 0.95 * (big.a - 0.5) + 0.40 * (arms.a - 0.5);
+    sum += weight * vec3((ridge + body) * 8.0, (0.8 * (mid.r - 0.5) + 1.1 * (fine.a - 0.5) + 0.9 * (thin.r - 0.5)) * 7.0, (big.r - 0.5) * 12.0);
     power += weight * weight;
   }
   outColor = vec4(sum / sqrt(power), 1.0);

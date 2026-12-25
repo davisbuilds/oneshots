@@ -98,3 +98,10 @@ Work in `runs/geodesic/` following `RUNS.md` and `AGENTS.md`:
   4. Push your branch and open a PR with clear reproduction steps, verification evidence, and highlights. Do not merge the PR without authorization.
 
 Make it mathematically real, visually jaw-dropping, and unforgettable to watch and explore.
+
+
+---
+
+2026-12-25 04:47 UTC:
+
+> really take your time on the different phases and transitions here, launch independent critique rounds, make this a masterpiece

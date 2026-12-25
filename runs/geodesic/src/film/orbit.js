@@ -2,7 +2,7 @@ import { azimuthOffset, keplerOmega } from '../physics/kerr.js';
 import { dot, normalize } from './shot.js';
 
 /** The shepherd moon's circular equatorial geodesic. */
-export const MOON_ORBIT = { radius: 23, phase: 0 };
+export const MOON_ORBIT = { radius: 23, phase: -1.27 };
 
 /** Boyer-Lindquist azimuth of the moon on its orbit. */
 export const moonAzimuth = (spin, time) => MOON_ORBIT.phase + keplerOmega(spin, MOON_ORBIT.radius) * time;

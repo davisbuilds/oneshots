@@ -3,16 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>GEODESIC</title>
 <style>
 /*{{style}}*/
 </style>
 </head>
-<body>
-<canvas id="view"></canvas>
+<body data-mode="boot">
+<canvas id="view" aria-label="Real-time view of a spinning black hole"></canvas>
+<div class="bar top" aria-hidden="true"></div>
+<div class="bar bottom" aria-hidden="true"></div>
+<div id="veil" aria-hidden="true"></div>
+
+<section id="boot" role="status">
+  <p id="boot-text">Building the sky</p>
+  <i><b id="boot-fill"></b></i>
+</section>
+
+<main id="hero">
+  <h1>Geodesic</h1>
+  <p>Falling into a spinning black hole. Every ray of light here is integrated through curved spacetime as you watch.</p>
+  <div class="actions">
+    <button id="play-film" type="button">Play film</button>
+    <button id="explore" type="button">Explore</button>
+  </div>
+</main>
+
+<div id="hud">
+  <header>
+    <button id="home" type="button" title="Back to the opening view">Geodesic</button>
+    <span id="where"></span>
+  </header>
+
+  <dl id="telemetry" aria-label="Live telemetry">
+    <div><dt>Distance <i>r / r<sub>s</sub></i></dt><dd id="t-r"></dd></div>
+    <div><dt>Spin <i>a*</i></dt><dd id="t-a"></dd></div>
+    <div><dt>Orbital speed <i>v / c</i></dt><dd id="t-v"></dd></div>
+    <div><dt>Redshift <i>z</i></dt><dd id="t-z"></dd></div>
+    <div><dt>Clock rate <i>dτ / dt</i></dt><dd id="t-c"></dd></div>
+  </dl>
+
+  <aside id="panel" aria-label="Instruments">
+    <fieldset>
+      <legend>Black hole</legend>
+      <label for="spin">Spin <output id="spin-out" for="spin"></output></label>
+      <input id="spin" type="range" min="0" max="0.998" step="0.001">
+    </fieldset>
+    <fieldset id="ray-tools">
+      <legend>Light rays</legend>
+      <button id="rays" type="button" class="switch" aria-pressed="false">Show light rays</button>
+      <div class="extra">
+        <label for="ray-aim">Aim <output id="ray-aim-out" for="ray-aim"></output></label>
+        <input id="ray-aim" type="range" min="-9" max="9" step="0.05" value="0">
+        <label for="ray-spread">Spread <output id="ray-spread-out" for="ray-spread"></output></label>
+        <input id="ray-spread" type="range" min="0.05" max="10" step="0.05" value="8.5">
+        <label for="ray-tilt">Tilt <output id="ray-tilt-out" for="ray-tilt"></output></label>
+        <input id="ray-tilt" type="range" min="0" max="90" step="1" value="10">
+        <button id="ray-fire" type="button">Fire again</button>
+        <p id="ray-tally" aria-live="polite"></p>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Camera</legend>
+      <div class="choices" id="presets">
+        <button type="button" data-preset="deep">Deep field</button>
+        <button type="button" data-preset="plane">Disk plane</button>
+        <button type="button" data-preset="polar">Polar view</button>
+        <button type="button" data-preset="skim">Photon sphere skim</button>
+        <button type="button" data-preset="plunge">Plunge</button>
+      </div>
+      <div class="segments" id="motion" role="group" aria-label="Camera motion">
+        <button type="button" data-motion="hover" aria-pressed="true">Hover</button>
+        <button type="button" data-motion="orbit" aria-pressed="false">Orbit</button>
+        <button type="button" data-motion="fall" aria-pressed="false">Fall</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Disk</legend>
+      <label for="inclination">Inclination <output id="inclination-out" for="inclination"></output></label>
+      <input id="inclination" type="range" min="2" max="89" step="0.1">
+      <label for="temperature">Temperature <output id="temperature-out" for="temperature"></output></label>
+      <input id="temperature" type="range" min="1000" max="7000" step="10">
+      <label for="turbulence">Turbulence <output id="turbulence-out" for="turbulence"></output></label>
+      <input id="turbulence" type="range" min="0" max="1.3" step="0.01">
+    </fieldset>
+    <fieldset>
+      <legend class="quiet">Picture</legend>
+      <label for="quality" class="row">Quality
+      <select id="quality">
+        <option value="auto">Auto</option>
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+        <option value="ultra">Ultra</option>
+      </select></label>
+    </fieldset>
+  </aside>
+
+  <footer>
+    <button id="play" type="button" aria-label="Play film"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4.5v15l12-7.5z"/><path class="i-pause" d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg></button>
+    <time id="clock"></time>
+    <div id="timeline">
+      <input id="scrub" type="range" min="0" step="0.01" aria-label="Film time">
+      <ol id="chapters"></ol>
+    </div>
+    <button id="mute" type="button" aria-pressed="false">Sound on</button>
+    <button id="tools" type="button" aria-pressed="true">Instruments</button>
+    <button id="hide" type="button" title="H brings the interface back">Hide</button>
+  </footer>
+</div>
+<p id="toast" role="status"></p>
+
 <script>
 /*{{license}}*/
 /*{{three}}*/
+</script>
+<script id="score-worker" type="text/plain">
+/*{{score}}*/
 </script>
 <script>
 /*{{app}}*/

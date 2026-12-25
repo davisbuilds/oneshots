@@ -50,6 +50,7 @@ export function build() {
     .replace('/*{{style}}*/', () => read('src/ui/style.css').trim())
     .replace('/*{{license}}*/', () => `/*! three.js 0.188.0\n${license}\n*/`)
     .replace('/*{{three}}*/', () => inline(read('vendor/three.min.js').trim()))
+    .replace('/*{{score}}*/', () => inline(link('src/audio/worker.js')))
     .replace('/*{{app}}*/', () => inline(link('src/main.js')));
 }
 

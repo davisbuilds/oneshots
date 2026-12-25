@@ -121,8 +121,12 @@ void main() {
   scene.r = texture(uScene, vUv - shift).r;
   scene.g = texture(uScene, vUv).g;
   scene.b = texture(uScene, vUv + shift).b;
-  vec3 colour = scene * uBloom.w + texture(uTight, vUv).rgb * uBloom.x + texture(uWide, vUv).rgb * uBloom.y
-    + texture(uStreak, vUv).rgb * vec3(0.62, 0.82, 1.25) * uBloom.z;
+  vec3 veil = texture(uWide, vUv).rgb;
+  veil = mix(vec3(dot(veil, vec3(0.2126, 0.7152, 0.0722))), veil, 0.45);
+  vec3 glow = texture(uTight, vUv).rgb;
+  glow = mix(vec3(dot(glow, vec3(0.2126, 0.7152, 0.0722))), glow, 0.6);
+  vec3 colour = scene * uBloom.w + glow * uBloom.x + veil * uBloom.y
+    + texture(uStreak, vUv).rgb * vec3(0.80, 0.92, 1.12) * uBloom.z;
   colour = max(mix(vec3(dot(colour, vec3(0.2126, 0.7152, 0.0722))), colour, uSaturation), 0.0);
   colour *= 1.0 - uVignette * smoothstep(0.25, 1.1, r2);
   colour = colour * uFade + vec3(1.0, 0.97, 0.94) * uFlash;

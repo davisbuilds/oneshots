@@ -86,17 +86,19 @@ export function buildMoon({ seed = 11 } = {}) {
     }
     return sum;
   };
-  const craters = Array.from({ length: 90 }, () => {
+  const craters = Array.from({ length: 170 }, () => {
     const p = [rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1];
     const l = Math.hypot(...p) || 1;
-    return { d: p.map((v) => v / l), size: 0.05 + 0.5 * rand() ** 3.4 };
+    return { d: p.map((v) => v / l), size: 0.035 + 0.46 * rand() ** 4.2, fresh: 0.55 + 0.75 * rand() };
   });
   const surface = (d) => {
-    let h = 0.11 * fbm(d[0] * 1.4 + 3, d[1] * 1.4, d[2] * 1.4, 6);
-    h -= 0.05 * Math.abs(fbm(d[0] * 2.6 + 9, d[1] * 2.6, d[2] * 2.6, 5)) ** 0.7;
+    let h = 0.13 * fbm(d[0] * 1.1 + 3, d[1] * 1.1, d[2] * 1.1, 2) + 0.035 * fbm(d[0] * 4 + 3, d[1] * 4, d[2] * 4, 4);
+    h -= 0.018 * Math.abs(fbm(d[0] * 2.6 + 9, d[1] * 2.6, d[2] * 2.6, 4)) ** 0.7;
     for (const c of craters) {
-      const q = Math.acos(Math.min(1, d[0] * c.d[0] + d[1] * c.d[1] + d[2] * c.d[2])) / c.size;
-      if (q < 1.6) h += c.size * (q < 1 ? 0.30 * (q * q - 0.74) : 0.078 * Math.exp(-(q - 1) * 6));
+      const cosine = d[0] * c.d[0] + d[1] * c.d[1] + d[2] * c.d[2];
+      if (cosine < 0.2) continue;
+      const q = Math.acos(Math.min(1, cosine)) / c.size;
+      if (q < 2) h += c.size * c.fresh * (q < 1 ? 0.34 * (q ** 3 - 0.78) : 0.075 * Math.exp(-(q - 1) * 4.5));
     }
     return 1 + h;
   };
@@ -177,7 +179,7 @@ export function buildMoon({ seed = 11 } = {}) {
 }
 
 /** Instanced shards along the tidal streams: inner debris runs ahead, outer debris falls behind, as Kepler shear requires. */
-export function buildDebris({ count = 900, seed = 5 } = {}) {
+export function buildDebris({ count = 1500, seed = 5 } = {}) {
   const rand = mulberry32(seed);
   const noise = lattice(seed);
   const { points, index } = icosphere(3);
@@ -198,7 +200,7 @@ export function buildDebris({ count = 900, seed = 5 } = {}) {
     const radial = (inner ? -1 : 1) * (1.02 + 0.42 * rand() + 0.10 * age);
     const along = -radial * age * 0.62 + (rand() - 0.5) * (0.9 + age * 0.35);
     const height = (rand() + rand() - 1) * (0.62 + 0.12 * age);
-    const size = 0.005 + 0.07 * rand() ** 7;
+    const size = Math.min(0.0042 * (rand() + 1e-3) ** -0.62, 0.13);
     place.set([radial + (rand() - 0.5) * 0.5, along, height, size], i * 4);
     spin.set([rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1, rand() * 6.283], i * 4);
   }
@@ -208,34 +210,15 @@ export function buildDebris({ count = 900, seed = 5 } = {}) {
   return geometry;
 }
 
-/** Ice dust: sublimated grains leave the lit cracks, are pushed away from the disk's light and shear into a curved tail. */
-export function buildTail({ count = 90000, seed = 23 } = {}) {
-  const rand = mulberry32(seed);
-  const position = new Float32Array(count * 3);
-  const grain = new Float32Array(count * 2);
-  for (let i = 0; i < count; i++) {
-    const age = rand() ** 1.35;
-    const a = rand() * 6.2832;
-    const z = rand() * 2 - 1;
-    const s = Math.sqrt(1 - z * z);
-    const shell = 0.9 + 0.25 * rand();
-    const spread = 0.22 + 1.5 * age ** 1.2;
-    const gauss = () => rand() + rand() + rand() - 1.5;
-    const strand = Math.floor(rand() * 26);
-    const lane = [Math.sin(strand * 12.9) * 0.55, Math.sin(strand * 78.2) * 0.4, Math.sin(strand * 37.7) * 0.42];
-    const tight = rand() < 0.62 ? 0.16 : 1;
-    position.set(
-      [
-        s * Math.cos(a) * shell * (1 - 0.6 * age) + 3.4 * age * age + (lane[0] + gauss() * tight * 0.5) * spread,
-        s * Math.sin(a) * shell * (1 - 0.6 * age) - 11.5 * age ** 1.25 + (lane[1] * 0.5 + gauss() * tight * 0.45) * spread,
-        z * shell * (1 - 0.75 * age) + (lane[2] + gauss() * tight * 0.34) * spread,
-      ],
-      i * 3,
-    );
-    grain.set([age, rand()], i * 2);
-  }
+/** Bounds of the vapour tail in the moon's frame, in moon radii. */
+export const TAIL_BOX = { low: [-2.6, -11.6, -1.7], high: [5.4, 2.2, 1.7] };
+
+export function buildTail() {
+  const { low, high } = TAIL_BOX;
+  const position = [];
+  for (let i = 0; i < 8; i++) for (let k = 0; k < 3; k++) position.push((i >> k) & 1 ? high[k] : low[k]);
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
-  geometry.setAttribute('grain', new THREE.BufferAttribute(grain, 2));
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(position), 3));
+  geometry.setIndex([0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5]);
   return geometry;
 }

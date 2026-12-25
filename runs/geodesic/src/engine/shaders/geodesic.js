@@ -19,6 +19,7 @@ uniform bool uInside;
 uniform float uTime;
 uniform float uDiskGain;
 uniform float uDiskT;
+uniform vec2 uFront;
 uniform float uDiskOpacity;
 uniform float uDiskHeight;
 uniform float uDiskTurbulence;
@@ -37,6 +38,8 @@ uniform samplerCube uGalaxy;
 uniform mat3 uSkyFrame;
 uniform float uSkyGain;
 uniform float uStarGain;
+uniform vec3 uTurn;
+uniform vec4 uPan;
 uniform vec4 uTitle;
 uniform mat3 uTitleFrame;
 
@@ -93,42 +96,89 @@ vec3 plasma(float r, float phi, float zeta, float omega, float lag, float footpr
     vec3 p = vec3(q.x * 24.0 + field.y * 0.02, log(r) * 31.0 + field.x * 0.05, zeta * 0.16 + 0.4);
     vec4 grain = textureLod(uNoise, p + vec3(2.4 * log(r) * 3.8, 0.0, 0.0), 0.0);
     field.x += fade * (grain.g - 0.586) * 4.2;
+    if (footprint < 0.012) {
+      float close = uDiskDetail * smoothstep(0.012, 0.003, footprint);
+      vec4 thread = textureLod(uNoise, vec3(q.x * 61.0 + grain.r * 0.09, log(r) * 118.0 + grain.a * 0.12, zeta * 0.33 + 0.1), 0.0);
+      field.x += close * (thread.g - 0.586) * 3.4;
+      field.y += close * (thread.r - 0.5) * 3.0;
+    }
   }
   return field;
 }
 
-vec3 starLayer(vec3 d, vec3 dx, vec3 dy, float cells, float richness, int seed, float blur, float shift, float dust) {
-  vec3 m = abs(d);
-  int axis = m.x > m.y && m.x > m.z ? 0 : (m.y > m.z ? 1 : 2);
-  vec3 q = axis == 0 ? d.yzx : (axis == 1 ? d.zxy : d);
-  vec2 uv = q.xy / abs(q.z);
-  vec2 g = (uv * 0.5 + 0.5) * cells;
-  ivec2 cell = ivec2(floor(g));
-  int face = axis * 2 + (q.z > 0.0 ? 1 : 0);
-  ivec3 key = ivec3(cell, face * 977 + seed);
-  vec3 h = hash3(key);
-  vec3 h2 = hash3(key + ivec3(311, 73, 5009));
-  if (h2.z > richness) return vec3(0.0);
-  vec2 at = (vec2(cell) + 0.18 + 0.64 * h.xy) / cells * 2.0 - 1.0;
-  vec3 s = normalize(vec3(at, sign(q.z)));
-  s = axis == 0 ? s.zxy : (axis == 1 ? s.yzx : s);
-  vec3 delta = s - d;
+float edgeStep(float x) { return 0.5 + 0.5 * tanh(clamp(0.85 * x, -12.0, 12.0)); }
+
+/**
+ * One layer of stars on a cube grid. J = (dx, dy) maps pixels to sky directions,
+ * so stars keep a point spread of fixed size on screen and gain the lens's
+ * magnification. motion is the star's path across the sample's exposure, in
+ * pixels; the point spread is integrated along it, which conserves its light.
+ */
+vec3 starLayer(vec3 d, vec3 dx, vec3 dy, vec2 motion, float cells, float richness, int seed, float blur, float shift, float dust) {
   float xx = dot(dx, dx), xy = dot(dx, dy), yy = dot(dy, dy);
   float det = max(xx * yy - xy * xy, 1e-18);
-  vec2 rhs = vec2(dot(dx, delta), dot(dy, delta));
-  vec2 offset = vec2(yy * rhs.x - xy * rhs.y, xx * rhs.y - xy * rhs.x) / det;
   float magnify = min(uPixelAngle * uPixelAngle / sqrt(det), 14.0);
-  vec2 edge = min(fract(g), 1.0 - fract(g));
-  float window = smoothstep(0.0, 0.10, min(edge.x, edge.y));
-  float flux = 0.034 * pow(max(1.0 - h.z, 2e-4), -0.92);
-  float sigma2 = blur * (1.0 + 0.22 * log2(1.0 + flux * 1.2));
-  float psf = exp(-0.5 * dot(offset, offset) / sigma2) / sigma2;
-  float temperature = 3500.0 + 15000.0 * pow(h2.x, 2.6);
-  float extinction = mix(1.0, dust, 0.55 + 0.45 * h2.y);
-  return planck(temperature * shift) * (flux * psf * magnify * window * extinction);
+  float run = length(motion);
+  vec2 along = run > 1e-3 ? motion / run : vec2(1.0, 0.0);
+  float cellPixels = 1.4 / (cells * sqrt(max(xx, yy)));
+  int walks = run < 0.7 ? 0 : min(int(run / max(cellPixels, 1.0)) + 1, 5);
+  vec3 sum = vec3(0.0);
+  ivec3 last = ivec3(-9);
+  for (int k = 0; k <= walks; k++) {
+    float at01 = walks == 0 ? 0.0 : float(k) / float(walks) - 0.5;
+    vec3 e = d + (dx * motion.x + dy * motion.y) * at01;
+    vec3 m = abs(e);
+    int axis = m.x > m.y && m.x > m.z ? 0 : (m.y > m.z ? 1 : 2);
+    vec3 q = axis == 0 ? e.yzx : (axis == 1 ? e.zxy : e);
+    vec2 g = (q.xy / abs(q.z) * 0.5 + 0.5) * cells;
+    ivec2 cell = ivec2(floor(g));
+    int face = axis * 2 + (q.z > 0.0 ? 1 : 0);
+    ivec3 key = ivec3(cell, face * 977 + seed);
+    if (key == last) continue;
+    last = key;
+    vec3 h = hash3(key);
+    vec3 h2 = hash3(key + ivec3(311, 73, 5009));
+    if (h2.z > richness) continue;
+    vec2 at = (vec2(cell) + 0.18 + 0.64 * h.xy) / cells * 2.0 - 1.0;
+    vec3 s = normalize(vec3(at, sign(q.z)));
+    s = axis == 0 ? s.zxy : (axis == 1 ? s.yzx : s);
+    vec3 delta = s - d;
+    vec2 rhs = vec2(dot(dx, delta), dot(dy, delta));
+    vec2 offset = vec2(yy * rhs.x - xy * rhs.y, xx * rhs.y - xy * rhs.x) / det;
+    vec2 edge = min(fract(g), 1.0 - fract(g));
+    float window = walks > 0 ? 1.0 : smoothstep(0.0, 0.10, min(edge.x, edge.y));
+    float flux = 0.030 * pow(max(1.0 - h.z, 1.5e-4), -0.98);
+    float sigma2 = blur * (1.0 + 0.16 * log2(1.0 + flux * 1.2));
+    float sigma = sqrt(sigma2);
+    float across = offset.x * along.y - offset.y * along.x;
+    float ahead = dot(offset, along);
+    float psf = run < 0.35
+      ? exp(-0.5 * dot(offset, offset) / sigma2)
+      : exp(-0.5 * across * across / sigma2) * 2.5066 * sigma / run * (edgeStep((ahead + 0.5 * run) / sigma) - edgeStep((ahead - 0.5 * run) / sigma));
+    float kelvin = 5300.0 * exp(0.95 * (h2.x - 0.5) * abs(h2.x - 0.5) * 4.0 * (h2.x > 0.5 ? 1.25 : 0.75));
+    float extinction = pow(dust, 0.15 + 2.4 * h2.y);
+    vec3 tint = mix(vec3(1.0), planck(kelvin * shift), 0.8);
+    sum += tint * (flux * psf / sigma2 * magnify * window * extinction);
+  }
+  return sum;
 }
 
-vec3 sky(vec3 world, vec3 dx, vec3 dy, float shift, bool clean) {
+/** How far a fixed star crosses the picture while this sample's shutter is open, in pixels. */
+vec2 starMotion(vec3 world, vec3 dx, vec3 dy, vec2 screen) {
+  vec3 swing = cross(uTurn, world);
+  float xx = dot(dx, dx), xy = dot(dx, dy), yy = dot(dy, dy);
+  float det = max(xx * yy - xy * xy, 1e-18);
+  vec2 rhs = vec2(dot(dx, swing), dot(dy, swing));
+  vec2 orbit = vec2(yy * rhs.x - xy * rhs.y, xx * rhs.y - xy * rhs.x) / det;
+  vec3 v = vec3(screen, 1.0);
+  vec3 spin = -cross(uPan.xyz, v);
+  vec2 pan = (spin.xy - screen * spin.z - screen * uPan.w) * 0.5 * uResolution.y / uTanHalfFov;
+  vec2 m = pan - orbit;
+  float l = length(m);
+  return m * min(1.0, 60.0 / max(l, 1e-4));
+}
+
+vec3 sky(vec3 world, vec3 dx, vec3 dy, vec2 screen, float shift, bool clean) {
   vec3 d = uSkyFrame * world;
   vec3 gx = uSkyFrame * dx, gy = uSkyFrame * dy;
   float size = float(textureSize(uGalaxy, 0).x);
@@ -139,13 +189,13 @@ vec3 sky(vec3 world, vec3 dx, vec3 dy, float shift, bool clean) {
   vec3 tint = planck(5600.0 * shift) / planck(5600.0);
   vec3 light = galaxy.rgb * tint * uSkyGain;
   if (clean && spread < 0.02) {
-    float band = exp(-abs(d.z) * 5.5);
-    float core = exp(-dot(d - vec3(1.0, 0.0, 0.0), d - vec3(1.0, 0.0, 0.0)) * 3.0);
-    float rich = 0.16 + 0.55 * band + 0.6 * core * band;
-    vec3 stars = starLayer(d, gx, gy, 34.0, rich * 0.34, 1, 0.52, shift, galaxy.a) * 2.6;
-    stars += starLayer(d, gx, gy, 83.0, rich * 0.45, 2, 0.46, shift, galaxy.a);
-    stars += starLayer(d, gx, gy, 171.0, rich * 0.7, 3, 0.42, shift, galaxy.a) * 0.42;
-    stars += starLayer(d, gx, gy, 263.0, rich * 0.85, 4, 0.40, shift, galaxy.a) * 0.26;
+    vec2 motion = starMotion(world, dx, dy, screen);
+    float crowd = smoothstep(0.02, 0.55, dot(galaxy.rgb, vec3(0.3, 0.5, 0.2)));
+    float rich = 0.10 + 0.9 * crowd;
+    vec3 stars = starLayer(d, gx, gy, motion, 31.0, 0.05 + 0.10 * crowd, 1, 0.55, shift, galaxy.a) * 3.4;
+    stars += starLayer(d, gx, gy, motion, 83.0, 0.09 + 0.40 * crowd, 2, 0.46, shift, galaxy.a) * 1.1;
+    stars += starLayer(d, gx, gy, motion, 171.0, 0.26 + 0.6 * crowd, 3, 0.42, shift, galaxy.a) * 0.42;
+    stars += starLayer(d, gx, gy, motion, 263.0, 0.40 + 0.6 * crowd, 4, 0.40, shift, galaxy.a) * 0.24;
     light += stars * uStarGain;
   }
   if (uTitle.x > 0.0) {
@@ -269,10 +319,10 @@ void main() {
       if (s1 > s0) {
         vec4 hv0 = h * v, hv1 = h * vn;
         float span = s1 - s0;
-        float reach = span * (abs(dm) / uDiskHeight + h * length(v.xyz) * 7.0 + abs(du) / max(y.w, yn.w) * 7.0) * uDiskSampling;
+        float reach = span * (abs(dm) / uDiskHeight + (h * length(v.xyz) + abs(du) / max(y.w, yn.w)) * 22.0) * uDiskSampling;
         float ds = span / max(reach, 1e-4);
         float first = ceil(phase - dither);
-        int count = min(int(floor(phase + reach - dither) - first) + 1, 24);
+        int count = min(int(floor(phase + reach - dither) - first) + 1, 40);
         for (int j = 0; j < count; j++) {
           float s = s0 + (first + float(j) + dither - phase) * ds;
           float s2 = s * s, s3 = s2 * s;
@@ -305,17 +355,23 @@ void main() {
           vec3 field = plasma(r, phi, zeta, omega, lag, uPixelAngle * (far + 9.0 * turns * r) / r);
           float x = field.x * uDiskTurbulence;
 
-          float rim = smoothstep(uDiskRadii.y, uDiskRadii.y * 0.45, r - 0.9 * field.z - 0.6 * field.x);
+          float rim = smoothstep(uDiskRadii.y, uDiskRadii.y * 0.45, r - 0.9 * field.z - 0.6 * field.x) * smoothstep(uDiskRadii.y, uDiskRadii.y * 0.86, r);
+          float flare = 0.0;
+          if (uFront.x > 0.0) {
+            float front = uFront.x * (1.0 + 0.16 * cos(phi - 0.4 * uFront.x) + 0.035 * field.z);
+            rim *= smoothstep(front, front * 1.05, r);
+            flare = uFront.y * exp(-max(r / front - 1.0, 0.0) * 9.0);
+          }
           float column = exp(-0.5 * zeta * zeta) + 0.05 * exp(-abs(zeta));
           float sigma = r * r + a * a * mu * mu;
           float path = emitted * sigma * h * ds;
-          float kappa = uDiskOpacity * rim * column * exp(clamp(1.5 * x + 0.25 * field.z, -2.4, 2.5)) / (thick * r * 2.6);
+          float kappa = uDiskOpacity * rim * column * exp(clamp(1.5 * x + 0.25 * field.z, -1.7, 2.5)) / (thick * r * 2.6);
           float alpha = 1.0 - exp(-kappa * path);
 
           vec2 state = texture(uFlux, vec2(inner, 0.5)).rg;
-          float churn = exp(clamp(1.45 * x + 0.35 * uDiskTurbulence * field.y, -3.5, 2.4)) * (0.12 + 0.88 * rim);
+          float churn = exp(2.3 * tanh(0.62 * x) + 0.42 * uDiskTurbulence * field.y) * (0.12 + 0.88 * rim) * (1.0 + flare);
           float t4 = state.r * churn;
-          float temperature = uDiskT * state.g * sqrt(sqrt(churn));
+          float temperature = uDiskT * state.g * pow(churn, 0.4);
           float g2 = g * g;
           vec3 source = planck(temperature * g) * (t4 * g2 * g2 * uDiskGain);
           light += through * alpha * source;
@@ -360,7 +416,7 @@ void main() {
     float cap = 0.6;
     dx *= min(1.0, cap / max(length(dx), 1e-9));
     dy *= min(1.0, cap / max(length(dy), 1e-9));
-    light += through * sky(exitDir, dx, dy, min(1.0 / gE, 24.0), broken == 0.0);
+    light += through * sky(exitDir, dx, dy, screen, min(1.0 / gE, 24.0), broken == 0.0);
   }
   if (uDebug == 2) {
     outColor = vec4(steps / 60.0, captured ? 1.0 : 0.0, escaped ? 1.0 : 0.0, 1.0);
