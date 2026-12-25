@@ -198,6 +198,25 @@ async function verifyBrowser() {
       assert.equal((await state()).motion, 'orbit');
     });
 
+    await check('automatic quality steps down on a machine that stays very slow, and ignores one long pause', async () => {
+      const { slow, pause } = await page.evaluate(() => {
+        const o = window.geodesic.observatory;
+        const kept = { pace: { ...o.pace }, scaleIndex: o.scaleIndex, manualScale: o.manualScale };
+        const run = (times) => {
+          Object.assign(o.pace, { mean: 16, since: 0, stalls: 0, blockedUntil: 0 });
+          Object.assign(o, { scaleIndex: 3, manualScale: null });
+          times.forEach((ms) => o.adapt(ms));
+          return o.scaleIndex;
+        };
+        const result = { slow: run(Array(180).fill(1500)), pause: run([...Array(20).fill(16.7), 8000, ...Array(20).fill(16.7)]) };
+        Object.assign(o.pace, kept.pace);
+        Object.assign(o, { scaleIndex: kept.scaleIndex, manualScale: kept.manualScale });
+        return result;
+      });
+      assert.equal(slow, 9, `scale step ${slow} after 180 slow frames, 9 is the lowest`);
+      assert.equal(pause, 3, `scale step ${pause} after one pause`);
+    });
+
     await check('the ray visualizer fires a fan that escapes, orbits and falls', async () => {
       const before = await look();
       await unfold('light');

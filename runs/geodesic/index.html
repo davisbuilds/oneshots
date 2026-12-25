@@ -10242,7 +10242,7 @@ class Observatory {
     this.velocity = { azimuth: 0, theta: 0, zoom: 0, yaw: 0, pitch: 0 };
     this.quality = 'auto';
     this.scaleIndex = 3;
-    this.pace = { mean: 16, since: 0, ceiling: 0, blockedUntil: 0, frames: 0 };
+    this.pace = { mean: 16, since: 0, stalls: 0, blockedUntil: 0 };
     this.still = { key: '', count: 0 };
     this.frame = 0;
     this.rayMix = 0;
@@ -10884,13 +10884,14 @@ class Observatory {
     f.diskDim += (1 - f.diskDim) * share * 0.5;
   }
 
-  /** Chooses internal resolution from measured frame times: down quickly, up cautiously. */
+  /** Chooses internal resolution from measured frame times: down quickly, up cautiously. One long pause is not slowness; two in a row are. */
   adapt(elapsed) {
     if (this.manualScale) return this.manualScale;
     const cap = this.quality === 'auto' ? 1 : QUALITY[this.quality].cap;
     if (this.quality === 'auto') {
       const p = this.pace;
-      if (elapsed < 1200) p.mean += (elapsed - p.mean) * 0.15;
+      p.stalls = elapsed < 1200 ? 0 : p.stalls + 1;
+      if (p.stalls !== 1) p.mean += (Math.min(elapsed, 1200) - p.mean) * 0.15;
       p.since += 1;
       const now = performance.now();
       const slow = p.mean > 21;
