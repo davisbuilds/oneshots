@@ -38,6 +38,9 @@ const PRESETS = {
 /** Where a line to each landmark label ends, in pixels from the landmark. */
 const NOTE_OFFSETS = [[-30, -150], [-150, -92], [110, -128], [170, -70]];
 
+/** A label under a panel tries shorter lines, and is left out if none of them clears it. */
+const NOTE_REACHES = [1, 0.85, 0.7, 0.55, 0.4];
+
 const CAMERA_KEYS = ['theta', 'azimuth', 'yaw', 'pitch', 'roll', 'fov', 'hover', 'spin', 'time', 'diskTemperature', 'diskTurbulence', 'diskGain', 'diskOuter', 'diskOpacity', 'skyGain', 'starGain', 'bloom', 'veil', 'streak'];
 
 export class Observatory {
@@ -451,7 +454,7 @@ export class Observatory {
     this.fitPanel();
   }
 
-  /** Folds sections, last first and never the one just opened, until no control is cut off. */
+  /** Folds sections, last first and never the one just opened, then tightens the spacing, until no control is cut off. */
   fitPanel() {
     const panel = $('panel');
     const sections = [...panel.querySelectorAll('[data-fold]')];
@@ -459,11 +462,14 @@ export class Observatory {
       node.classList.toggle('folded', folded);
       node.querySelector('legend button')?.setAttribute('aria-expanded', String(!folded));
     };
+    const full = () => panel.scrollHeight > panel.clientHeight;
+    panel.classList.remove('tight');
     sections.forEach((node) => apply(node, this.folded.has(node.id)));
     for (const node of [...sections].reverse()) {
-      if (panel.scrollHeight <= panel.clientHeight) break;
+      if (!full()) break;
       if (node.id !== this.latest) apply(node, true);
     }
+    panel.classList.toggle('tight', full());
   }
 
   steered() {
@@ -547,8 +553,12 @@ export class Observatory {
     [...$('chapters').children].forEach((li, i) => li.classList.toggle('on', CHAPTERS[i] === chapter && this.mode === 'film'));
     if (this.rays.visible) {
       const { escaped, captured, orbited } = this.rays.tally;
-      const text = `<li><b class="e">${escaped}</b> escape</li><li><b class="o">${orbited}</b> swing round, then escape</li><li><b class="c">${captured}</b> fall in</li>`;
-      if ($('ray-tally').innerHTML !== text) $('ray-tally').innerHTML = text;
+      const text = `<li><b class="e">${escaped}</b> escape</li><li><b class="o">${orbited}</b><div>swing round<span>, then escape</span></div></li><li><b class="c">${captured}</b> fall in</li>`;
+      if ($('ray-tally').innerHTML !== text) {
+        const first = !$('ray-tally').childElementCount;
+        $('ray-tally').innerHTML = text;
+        if (first) this.fitPanel();
+      }
     }
   }
 
@@ -576,6 +586,9 @@ export class Observatory {
       g.append(make('line'), make('circle'), make('text'));
       svg.append(g);
     }
+    const plates = ['#hud header', '#panel', '#telemetry', '#hud footer'].map((q) => document.querySelector(q).getBoundingClientRect()).filter((b) => b.width);
+    const widths = [...svg.children].map((g) => g.lastChild.getComputedTextLength());
+    const clear = (x, y, width) => x > 8 && x + width < this.w - 8 && y > 20 && plates.every((b) => x > b.right + 8 || x + width < b.left - 8 || y - 14 > b.bottom || y + 6 < b.top);
     [...svg.children].forEach((g, i) => {
       const mark = marks[i];
       const ahead = mark && mark.at[2] < -0.1;
@@ -584,7 +597,10 @@ export class Observatory {
       const [x, y, z] = mark.at;
       const px = this.w * (0.5 - (0.5 * x) / z / (camera.tan * camera.aspect));
       const py = this.h * (0.5 + (0.5 * y) / z / camera.tan);
-      const [ox, oy] = NOTE_OFFSETS[i];
+      const [far, up] = NOTE_OFFSETS[i];
+      const reach = NOTE_REACHES.find((k) => clear(px + k * far + (far < 0 ? -6 - widths[i] : 6), py + k * up, widths[i]));
+      g.style.visibility = reach ? 'visible' : 'hidden';
+      const [ox, oy] = [far * (reach ?? 1), up * (reach ?? 1)];
       const [line, dot, text] = g.children;
       const at = (node, values) => Object.entries(values).forEach(([k, v]) => node.setAttribute(k, v));
       at(line, { x1: px, y1: py, x2: px + ox, y2: py + oy });
@@ -645,6 +661,7 @@ export class Observatory {
           document.body.classList.remove('dark');
           if (this.mode === 'explore') {
             Object.assign(this.free, { r: 40, theta: 1.35, yaw: 0, pitch: 0, roll: 0, hover: 1, fov: 42, exposure: 0.6 });
+            this.view = null;
             this.refreshControls();
           }
         }, 1700);

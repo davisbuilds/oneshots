@@ -24,7 +24,7 @@ snapshots = "process/snapshots"
 
 [build]
 # The page is plain Node. The film is rendered by the page itself in headless
-# Chromium and takes hours without a GPU, so its assets are uploaded by hand.
+# Chromium. That took 3 h 48 min on 4 CPU cores, so its assets are uploaded by hand.
 command = "(cd ../.. && pnpm install --frozen-lockfile) && node tools/build.mjs && node tools/score.mjs && node tools/film.mjs --workers 3"
 verify = "node tools/build.mjs --check && node --test tests/*.test.js && node tools/verify.mjs"
 timeout_minutes = 360

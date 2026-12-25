@@ -76,6 +76,17 @@ legend button:hover { color: var(--warm); }
 .folded { padding-bottom: 0; }
 .folded legend { padding-bottom: 0; }
 .folded .extra { display: none; }
+.tight { padding-bottom: 5px !important; }
+.tight fieldset { padding-top: 6px; }
+.tight fieldset + fieldset { margin-top: 6px; }
+.tight legend { padding-bottom: 3px; }
+.tight .folded legend { padding-bottom: 0; }
+.tight .switch, .tight #ray-fire { min-height: 30px; }
+.tight #ray-tools label { height: 20px; margin: 2px 0 -20px; }
+.tight #ray-tools input { width: calc(100% - 134px); height: 20px; margin-left: 58px; }
+.tight #ray-tally { display: flex; justify-content: space-between; margin-top: 5px; font-size: 12px; }
+.tight #ray-tally li { display: flex; gap: 4px; }
+.tight #ray-tally span { display: none; }
 .quiet { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .row { align-items: center; margin-top: 0; }
 .row select { width: 120px; margin: 0; }
@@ -154,11 +165,6 @@ select { width: 100%; height: 34px; margin-top: 6px; padding: 0 8px; background:
   #telemetry { bottom: calc(var(--edge) + 72px); }
   .closed[data-mode="explore"] #telemetry { display: block; }
   body:not(.closed)[data-mode="explore"] #telemetry, #t-far { display: none; }
-}
-@media (max-height: 640px) {
-  fieldset { padding-top: 7px; }
-  fieldset + fieldset { margin-top: 7px; }
-  #panel { padding-bottom: 9px; }
 }
 @media (max-height: 560px) {
   #telemetry { bottom: calc(var(--edge) + 66px); padding: 6px 14px; }

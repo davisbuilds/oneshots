@@ -81,6 +81,10 @@ vec2 dragRates(vec4 y, float w) {
   return vec2(uSpin * (gE - phi), time);
 }
 
+/** Rate of the part of an outgoing ray's arrival time that diverges far away: t → r + 2 ln r, with r = 1/u. */
+float farRate(float u, float w) { return u > 3.2e-4 ? -w * (1.0 + 2.0 * u) / (u * u) : 0.0; }
+float farTime(float u, float from) { return 1.0 / u - 1.0 / from + 2.0 * log(from / u); }
+
 vec3 planck(float temperature) {
   float x = clamp(log(temperature / LUT_MIN_T) / LUT_LOG_RANGE, 0.0, 1.0);
   return textureLod(uPlanck, vec2(x * (255.0 / 256.0) + 0.5 / 256.0, 0.5), 0.0).rgb;
@@ -338,6 +342,8 @@ void main() {
     vec2 rateEnd = dragRates(yn, vn.w);
     dragStep = (h / 6.0) * (rateStart + 4.0 * dragRates(ym, wm) + rateEnd);
     rateStart = rateEnd;
+    bool leaving = v.w < 0.0 && vn.w < 0.0;
+    if (leaving) dragStep.y -= (h / 6.0) * (farRate(y.w, v.w) + 4.0 * farRate(ym.w, wm) + farRate(yn.w, vn.w));
     float widthStart = width;
     float travel = 0.5 * h * (1.0 / (y.w * max(yn.w, 1e-4)) + uSpin * uSpin * y.z * yn.z);
     float sigmaMid = 1.0 / (ym.w * ym.w) + uSpin * uSpin * ym.z * ym.z;
@@ -392,7 +398,7 @@ void main() {
           float g = 1.0 / emitted;
 
           float phi = atan(at.y, at.x) + uCamera.w + drag + dragStep.x * s;
-          float lag = uTime - uPlasmaTime - (delay + dragStep.y * s - r0);
+          float lag = uTime - uPlasmaTime - (delay + dragStep.y * s + (leaving ? farTime(at.w, y.w) : 0.0) - r0);
           float fall = mix(v.z, vn.z, s);
           float lean = -mix(v.w, vn.w, s) * thick / (at.w * (abs(fall) + 1e-5));
           float fineLr = log(r) + (1.5 + zeta * sign(fall)) * -clamp(lean, -0.05, 0.05);
@@ -429,7 +435,7 @@ void main() {
       }
     }
     drag += dragStep.x;
-    delay += dragStep.y;
+    delay += dragStep.y + (leaving ? farTime(max(yn.w, 1e-6), y.w) : 0.0);
 
     if (escaped) {
       exitDir = rotateZ(normalize(yn.xyz), drag + uCamera.w);

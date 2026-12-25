@@ -27,6 +27,8 @@ const { values: options } = parseArgs({
 const all = !options.browser && !options.physics && !options.film;
 let failures = 0;
 
+const WINDOWS = [[960, 540], [1024, 600], [1280, 640], [1280, 720], [1440, 810], [1600, 900]];
+
 async function check(name, body) {
   try {
     const note = await body();
@@ -41,7 +43,7 @@ async function check(name, body) {
 const real = (problems) => problems.filter((p) => !/GPU stall due to ReadPixels/.test(p));
 
 async function verifyBrowser() {
-  const { browser, page, problems, requests } = await openPage({ width: 960, height: 540, query: '?galaxy=256' });
+  const { browser, page, problems, requests } = await openPage({ width: WINDOWS[0][0], height: WINDOWS[0][1], query: '?galaxy=256' });
   const state = () =>
     page.evaluate(() => {
       const o = window.geodesic.observatory;
@@ -170,17 +172,6 @@ async function verifyBrowser() {
       return `mean change ${moved.toFixed(1)} of 255`;
     });
 
-    await check('every section opens in a small window without cutting off a control', async () => {
-      for (const id of ['light', 'places', 'motion', 'disk']) {
-        await unfold(id);
-        const cut = await page.evaluate((id) => {
-          const panel = document.getElementById('panel').getBoundingClientRect();
-          return [...document.querySelectorAll(`#${id} input, #${id} button, #quality`)].filter((x) => x.offsetParent && x.getBoundingClientRect().bottom > panel.bottom + 1).map((x) => x.id || x.textContent);
-        }, id);
-        assert.deepEqual(cut, [], `cut off with ${id} open`);
-      }
-    });
-
     await check('the caption and the clock sentence follow what is on screen', async () => {
       await unfold('places');
       await page.click('[data-preset="polar"]');
@@ -222,6 +213,36 @@ async function verifyBrowser() {
       assert.ok(names.includes('Event horizon') && names.includes('Last stable orbit'), names.join());
       await page.click('#rays');
       return `${tally.escaped} escape, ${tally.captured} fall in, ${tally.orbited} loop`;
+    });
+
+    await check('every section opens in every window size without cutting off a control', async () => {
+      const cut = [];
+      const measure = async (label) => {
+        const lost = await page.evaluate(() => {
+          const { bottom } = document.getElementById('panel').getBoundingClientRect();
+          return [...document.querySelectorAll('#panel input, #panel button, #panel select, #ray-tally li')].filter((x) => x.offsetParent && x.getBoundingClientRect().bottom > bottom + 1).map((x) => x.id || x.textContent);
+        });
+        if (lost.length) cut.push(`${label}: ${lost}`);
+      };
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await until(() => !window.geodesic.observatory.rays.visible);
+      await page.evaluate(() => document.getElementById('ray-tally').replaceChildren());
+      await unfold('light');
+      await page.click('#rays');
+      await until(() => document.querySelectorAll('#ray-tally li').length === 3);
+      await measure('just switched on');
+      for (const [width, height] of WINDOWS) {
+        await page.setViewportSize({ width, height });
+        for (const id of ['light', 'places', 'motion', 'disk']) {
+          await unfold(id);
+          await measure(`${width}x${height}, ${id} open`);
+        }
+      }
+      await page.setViewportSize({ width: WINDOWS[0][0], height: WINDOWS[0][1] });
+      await unfold('light');
+      await page.click('#rays');
+      assert.deepEqual(cut, []);
+      return `${WINDOWS.length} sizes, light rays on`;
     });
 
     await check('H hides the instruments and brings them back', async () => {
@@ -310,6 +331,23 @@ async function verifyPhysics() {
         return `${m.compared} rays, ${m.mismatched} differ in fate, median error ${m.median.toExponential(1)} rad`;
       });
     }
+    await check('gas beside a ray that leaves for infinity looks the same with steps four times finer', async () => {
+      const [normal, fine] = await page.evaluate(() => {
+        const { engine, QUALITY, BASE_SHOT } = window.geodesic;
+        engine.setSize(640, 360, 1);
+        const shot = { ...BASE_SHOT, spin: 0.998, r: 3.09, theta: 1.2, yaw: -1.12, pitch: 0.1, roll: 0.16, fov: 78, hover: 1, diskTemperature: 1200, exposure: 0.35, moon: 0, time: 40 };
+        return [{}, { step: 0.25, maxSteps: 700 }].map((finer) => {
+          engine.renderFrame(() => shot, { ...QUALITY.high, samples: 4, ring: 0, ...finer }, 0);
+          const c = Object.assign(document.createElement('canvas'), { width: 250, height: 180 }).getContext('2d', { willReadFrequently: true });
+          c.drawImage(engine.renderer.domElement, 0, 50, 250, 180, 0, 0, 250, 180);
+          return [...c.getImageData(0, 0, 250, 180).data];
+        });
+      });
+      const apart = normal.map((v, i) => Math.abs(v - fine[i])).sort((p, q) => p - q);
+      const worst = apart[Math.floor(apart.length * 0.999)];
+      assert.ok(worst < 12, `one value in a thousand differs by ${worst} of 255 or more`);
+      return `999 of 1000 values within ${worst} of 255`;
+    });
     await check('no console errors while testing rays', () => assert.deepEqual(real(problems), []));
   } finally {
     await browser.close();

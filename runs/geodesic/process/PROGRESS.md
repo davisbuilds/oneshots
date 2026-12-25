@@ -336,3 +336,62 @@ interface is a physicist's control panel."
 Looking at the ray view myself I found two more. The fan stopped at the shadow's
 outline, though it is a diagram and only the horizon should hide it. And gas seen
 edge-on still hid some rays, so it is thinner now while they are shown.
+
+## 08:36 Watching the sixth cut
+
+A small full-length render with the score, measured frame by frame for jumps in
+brightness and motion. One place stood out: 20.5 s, where the moon uncovers the
+hole. For five frames its sunlit side slid by as a brown blur, and the shot behind
+it began exactly in the plane of the disk, a flat red ribbon.
+
+The moon is now black as it leaves, a clean curtain, and the camera crests about
+5° over the rim before it dives. The disk opens like a landscape and the run over
+the gas starts with a drop ([16](snapshots/16-over-the-rim.webp), before on the
+left).
+
+The final 1920 × 804 render started at 08:51.
+
+## 12:39 The film is finished
+
+3 h 48 min for 2280 frames on four CPU cores. The slowest two seconds, with the
+moon crossing the lens, took an hour and three quarters. The job ran into a
+two-hour limit once. Finished two-second segments were kept, and only the one in
+progress was drawn again.
+
+The finished file has 2280 frames at 1920 × 804, H.264 and AAC, 76.000 s of
+picture and of sound, and no offset between film and score. A scan for jumps
+flagged the joins between segments in the dark title. They differ by 0.05 of one
+brightness level, which cannot be seen.
+
+Looked at in full size: the ring ([17](snapshots/17-final-einstein-ring.webp),
+[crop](snapshots/22-final-einstein-ring-crop.webp)), the moon
+([18](snapshots/18-final-moon.webp), [crop](snapshots/19-final-moon-crop.webp)),
+the two photon rings ([20](snapshots/20-final-photon-ring-crop.webp)), the
+bright approaching side at full spin
+([21](snapshots/21-final-doppler-asymmetry.webp)) and the sky window
+([23](snapshots/23-final-sky-window.webp)). Nothing to change.
+
+## 13:00 Two defects in the last screenshots
+
+Both turned up while taking pictures of the observatory for this log.
+
+**Small flames along the disk's edge**
+([24](snapshots/24-gas-flecks-crop.webp), left). They vanished with shorter
+steps. When a ray leaves, its last step can end almost at infinity, where its
+travel time diverges, so gas inside that step was drawn from a wildly wrong
+moment. The diverging part is known exactly (`r + 2 ln r`) and is now taken out
+and added back by itself. Normal steps agree with steps four times finer: one
+value in a thousand was off by 48 of 255, now by 4.
+
+Was the film affected? 36 of its frames, drawn with both versions, differ by at
+most 0.4 of 255 levels on average, and the largest cluster is a slightly shifted
+filament. No flames. The film stays as it is.
+
+**Quality cut off in a 1280 × 720 window** with the rays on. The check covered
+one smaller window with the rays off. The panel now tightens its spacing when
+folding is not enough, and fits itself again once the ray counts appear. Labels
+in the scene also ran under the panels in small windows. They now try a shorter
+line and otherwise stay out. The check covers six window sizes with the rays on.
+
+The final build: [25](snapshots/25-final-observatory-skim.webp),
+[26](snapshots/26-final-light-rays.webp).

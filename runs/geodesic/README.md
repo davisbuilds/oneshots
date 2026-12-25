@@ -8,6 +8,8 @@ spacetime of a rotating black hole. The lensing is computed, not painted: the
 shadow, the photon ring, the far side of the disk folded over the top and the
 Einstein ring that opens the film all come out of one set of equations.
 
+![The observatory with a fan of light rays bending around the labelled horizon](preview/observatory.webp)
+
 - **Explore it:** open [`index.html`](index.html) in a desktop browser. No server,
   no network, no install.
 - **Watch it:** `output/geodesic.mp4` (1920 × 804, 30 fps, H.264 and AAC stereo).
@@ -77,8 +79,8 @@ node tools/film.mjs --width 640 --height 268 --samples 1 --from 20 --to 30 --out
 | `tests/rays.test.js` | The drawn light rays run straight far away and bend by the weak-field formula |
 | `tests/words.test.js` | The sentences on screen state the real clock ratio and gas temperature |
 | `tests/score.test.js` | Length, stereo width, no clipping, accents on the film's cues |
-| `tools/verify.mjs --physics` | GPU rays match the CPU integrator, ray by ray |
-| `tools/verify.mjs --browser` | The page from disk: every act, every control, no console errors, no network requests |
+| `tools/verify.mjs --physics` | GPU rays match the CPU integrator, ray by ray, and the gas looks the same with finer steps |
+| `tools/verify.mjs --browser` | The page from disk: every act, every control, six window sizes, no console errors, no network requests |
 | `tools/verify.mjs --film` | Frame count, size, codecs, sound level and sync of the finished film |
 
 ## How it works
@@ -183,7 +185,19 @@ design target that has not been measured. Please measure your own:
 node tools/bench.mjs
 ```
 
-PERFORMANCE_TABLE
+What was measured, on a 4-core 2.1 GHz Xeon with a software rasterizer
+(llvmpipe) in a 1920 × 1080 window: median milliseconds per frame, five frames
+per view.
+
+| Quality | Drawn at | Opening view, with moon | Low skim | Spinning hole | Last window |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Low | 960 × 540 | 1440 | 476 | 575 | 529 |
+| Medium | 1440 × 810 | 2564 | 1132 | 1328 | 1214 |
+| High | 1920 × 1080 | 5813 | 2217 | 2649 | 2226 |
+| Ultra | 1920 × 1080 | 8866 | 6263 | 7892 | 6810 |
+
+These numbers only compare the levels with each other. None is interactive, and
+they do not predict a GPU.
 
 The interactive page adapts by itself. It watches frame times and lowers its
 internal resolution and step count until motion is smooth, then sharpens the
@@ -193,9 +207,13 @@ picture when you stop.
 
 - Desktop browsers with WebGL 2 and float render targets only. Phones were not
   tested.
-- The release assets were rendered on a CPU over several hours. That does not fit
-  the **Run assets** workflow, so they need to be uploaded by hand together with
-  [`SHA256SUMS`](SHA256SUMS).
+- Rendering the film took 3 h 48 min on that CPU. The **Run assets** workflow
+  stops after two hours, so the two release files need to be uploaded by hand
+  together with [`SHA256SUMS`](SHA256SUMS).
+- The film was rendered just before a last correction to gas at the end of
+  outgoing rays. In 36 film frames drawn with both versions the mean difference
+  was at most 0.4 of 255 levels, so it was not rendered again. A new render will
+  not match the checksum.
 - The score was checked by measurement, never by ear.
 
 The design plan is in [`process/DESIGN.md`](process/DESIGN.md), and the log of
