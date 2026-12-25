@@ -2,7 +2,7 @@ import { Player } from '../audio/player.js';
 import { RayFan } from '../engine/rays.js';
 import { azimuthOffset, cauchyRadius, horizonRadius, orbitalSpeed, photonOrbitRadius, zamo } from '../physics/kerr.js';
 import { observerFrame, observerRates } from '../physics/observer.js';
-import { CHAPTERS, DURATION, SHUTTER, SIM_RATE, filmShot } from '../film/timeline.js';
+import { CHAPTERS, CUES, DURATION, SHUTTER, SIM_RATE, filmShot } from '../film/timeline.js';
 
 const FILM_ASPECT = 1920 / 804;
 const TAU = 2 * Math.PI;
@@ -19,16 +19,20 @@ export const QUALITY = {
 };
 const SCALES = [1, 0.86, 0.74, 0.63, 0.54, 0.46, 0.38, 0.31, 0.25, 0.2];
 const TARGET_METER = 0.2;
+/** Film second whose framing opens the page. */
+const HERO_TIME = 30.6;
+/** From here on the film floods to white, so a camera taken over later starts from the last clear view. */
+const LAST_CLEAR = CUES.horizon - 2.2;
 
 const PRESETS = {
   deep: { label: 'Deep field', r: 82, theta: 1.47, yaw: 0, pitch: 0, roll: 0, fov: 38 },
-  plane: { label: 'Disk plane', r: 14.5, theta: 1.492, yaw: -0.42, pitch: 0.04, roll: -0.13, fov: 54 },
+  plane: { label: 'Disk plane', r: 14, theta: 1.435, yaw: -0.62, pitch: -0.06, roll: -0.2, fov: 56 },
   polar: { label: 'Polar view', r: 25, theta: 0.13, yaw: 0, pitch: 0, roll: 0.2, fov: 42 },
   skim: { label: 'Photon sphere skim', theta: 1.2, yaw: -1.12, pitch: 0.1, roll: 0.16, fov: 78 },
   plunge: { label: 'Plunge', r: 7, theta: 0.62, yaw: 0, pitch: 0, roll: 0, fov: 74 },
 };
 
-const CAMERA_KEYS = ['theta', 'azimuth', 'yaw', 'pitch', 'roll', 'fov', 'hover', 'spin', 'time', 'diskTemperature', 'diskTurbulence', 'diskGain', 'diskOuter', 'diskOpacity', 'skyGain', 'starGain', 'bloom'];
+const CAMERA_KEYS = ['theta', 'azimuth', 'yaw', 'pitch', 'roll', 'fov', 'hover', 'spin', 'time', 'diskTemperature', 'diskTurbulence', 'diskGain', 'diskOuter', 'diskOpacity', 'skyGain', 'starGain', 'bloom', 'veil', 'streak'];
 
 export class Observatory {
   constructor(engine, foreground) {
@@ -85,9 +89,9 @@ export class Observatory {
   }
 
   heroShot() {
-    const base = filmShot(19.8);
+    const base = filmShot(HERO_TIME);
     const s = this.heroClock;
-    return { ...base, time: base.time + s * SIM_RATE, phi: base.phi + 0.5 + s * 0.012, theta: 1.44 + 0.018 * Math.sin(s * 0.11), r: 31, yaw: -0.17, pitch: -0.02, roll: 0.05, exposure: 0.95, starGain: 0.8, moon: 0, fade: Math.min(1, s / 1.2), titleAlpha: 0 };
+    return { ...base, time: base.time + s * SIM_RATE, phi: base.phi - 0.05 * Math.sin(s * 0.09), theta: base.theta - 0.012 * (1 - Math.cos(s * 0.13)), fade: Math.min(1, s / 1.2) };
   }
 
   freeFrom(shot) {
@@ -101,6 +105,11 @@ export class Observatory {
       fade: 1,
       moon: 1,
       grain: 0.008,
+      readoutAlpha: 0,
+      diskFront: 0,
+      bloom: Math.min(shot.bloom, 1),
+      veil: Math.min(shot.veil, 1),
+      streak: Math.min(shot.streak, 0.05),
     };
   }
 
@@ -121,7 +130,7 @@ export class Observatory {
       return;
     }
     if (this.mode === 'explore') {
-      if (from >= DURATION - 0.05 || from > 76) from = 0;
+      if (from >= DURATION - 0.05 || from > CUES.black) from = 0;
       this.blend = { from: { ...this.free }, start: performance.now(), seconds: 1.5 };
     } else if (from >= DURATION - 0.05) {
       from = 0;
@@ -152,7 +161,7 @@ export class Observatory {
     const fromFilm = this.mode === 'film';
     this.pauseFilm();
     this.free = this.freeFrom(shot);
-    if (fromFilm && this.film.t >= 76.3) this.free = this.freeFrom(filmShot(74.4));
+    if (fromFilm && this.film.t > LAST_CLEAR) this.free = this.freeFrom(filmShot(LAST_CLEAR));
     this.flow = flow;
     this.motion = 'hover';
     this.blend = null;
@@ -551,6 +560,8 @@ export class Observatory {
     this.exposure.waited = 0;
     const pull = clamp(Math.log(TARGET_METER / Math.max(meter, 1e-4)), -2, 1.6);
     f.exposure = clamp(f.exposure * Math.exp(pull * share), 0.0006, 1.3);
+    f.skyGain += (1.2 - f.skyGain) * share * 0.5;
+    f.starGain += (0.9 - f.starGain) * share * 0.5;
   }
 
   /** Chooses internal resolution from measured frame times: down quickly, up cautiously. */

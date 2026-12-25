@@ -32,35 +32,39 @@ export function receivedPulses(from, to, period) {
   return out;
 }
 
+/** One chord lasts exactly half the way from ignition to the moon, so ignition, moon and skim all fall on downbeats. */
+const CHORD = (CUES.moonClosest - CUES.ignition) / 2;
+
 const CHORDS_II = [
-  { at: 20, bass: 'Bb1', pad: ['Bb2', 'F3', 'D4', 'A4'], arp: ['D5', 'F5', 'A5', 'C6'] },
-  { at: 25.5, bass: 'F1', pad: ['A2', 'F3', 'C4', 'G4'], arp: ['C5', 'F5', 'G5', 'A5'] },
-  { at: 31, bass: 'G1', pad: ['Bb2', 'G3', 'D4', 'A4'], arp: ['D5', 'G5', 'A5', 'Bb5'] },
-  { at: 36.5, bass: 'D1', pad: ['A2', 'F3', 'D4', 'E4'], arp: ['D5', 'E5', 'F5', 'A5'] },
-];
+  { level: 0.4, bass: 'D1', pad: ['A2', 'F3', 'C4', 'E4'], arp: ['D5', 'E5', 'F5', 'A5'] },
+  { level: 0.55, bass: 'G1', pad: ['Bb2', 'G3', 'D4', 'A4'], arp: ['D5', 'G5', 'A5', 'Bb5'] },
+  { level: 0.8, bass: 'F1', pad: ['A2', 'F3', 'C4', 'G4'], arp: ['C5', 'F5', 'G5', 'A5'] },
+  { level: 1.15, bass: 'Bb1', pad: ['Bb2', 'F3', 'D4', 'A4'], arp: ['D5', 'F5', 'A5', 'C6'] },
+  { level: 0.75, bass: 'C2', pad: ['G2', 'E3', 'D4', 'G4'], arp: ['D5', 'E5', 'G5', 'B5'] },
+].map((chord, i) => ({ ...chord, at: CUES.ignition + i * CHORD }));
 
 const CLIMB = [
-  { at: 45.0, bass: 'D1', pad: ['A3', 'D4', 'F4'] },
-  { at: 47.0, bass: 'F1', pad: ['A3', 'C4', 'F4'] },
-  { at: 49.0, bass: 'G1', pad: ['Bb3', 'D4', 'G4'] },
-  { at: 50.75, bass: 'A1', pad: ['C4', 'E4', 'A4'] },
-  { at: 52.25, bass: 'Bb1', pad: ['D4', 'F4', 'Bb4'] },
-  { at: 53.6, bass: 'C2', pad: ['E4', 'G4', 'C5'] },
-];
+  { part: 0, bass: 'D1', pad: ['A3', 'D4', 'F4'] },
+  { part: 0.23, bass: 'F1', pad: ['A3', 'C4', 'F4'] },
+  { part: 0.44, bass: 'G1', pad: ['Bb3', 'D4', 'G4'] },
+  { part: 0.63, bass: 'A1', pad: ['C4', 'E4', 'A4'] },
+  { part: 0.78, bass: 'Bb1', pad: ['D4', 'F4', 'Bb4'] },
+  { part: 0.90, bass: 'C2', pad: ['E4', 'G4', 'C5'] },
+].map((chord) => ({ ...chord, at: CUES.spinStart + chord.part * (CUES.spinEnd - CUES.spinStart) }));
 
 /** The whole score as [left, right]. Pure: same samples in Node and in every browser that follows IEEE arithmetic. */
 export async function renderScore({ rest = async () => {} } = {}) {
   const m = new Mixer(SAMPLE_RATE, DURATION, { saws: 2.7, glass: 1.55, drop: 0.66, air: 1.6, open: 1.8 });
   const rand = mulberry32(84);
-  const { ringCloses, title, titleFolds, ignition, moonClosest, diskSkim, spinStart, spinEnd, ringSkim, turnOutward, black, card } = CUES;
+  const { ringCloses, title, titleFolds, ignition, moonClosest, diskSkim, eye, spinStart, spinEnd, ringSkim, dark, turnOutward, black, card } = CUES;
 
-  const bed = envelope([[0, 0], [1.2, 0.5], [ringCloses, 0.9], [6, 0.5], [12, 0.55], [19, 1], [21, 0.7], [42, 0.55], [45, 0.6], [55, 1], [63, 0.75], [68, 0.55], [75.6, 0.9], [black, 0.0]]);
+  const bed = envelope([[0, 0], [1.2, 0.5], [ringCloses, 0.95], [6, 0.5], [titleFolds, 0.6], [ignition, 1], [ignition + 2.5, 0.7], [eye, 0.5], [spinStart, 0.6], [spinEnd, 1], [ringSkim + 3, 0.7], [dark, 0.10], [turnOutward - 0.3, 0.10], [turnOutward + 1.6, 0.6], [black - 0.5, 0.9], [black, 0.0]]);
   [
     [note('D1'), 0.15, 0], [note('D1') * 1.003, 0.10, 0.2], [note('A1'), 0.075, -0.3], [note('D2'), 0.075, 0.35], [note('D2') * 1.004, 0.05, -0.45],
     [note('A2'), 0.03, 0.5], [note('D3'), 0.024, -0.6], [note('E3'), 0.014, 0.65], [note('A3'), 0.011, -0.2],
   ].forEach(([f, g, pan], i) => m.partial({ from: 0, to: black + 0.05, freq: f, gain: (t) => g * bed(t), pan, phase: i * 1.7, rate: 0.05 + i * 0.013, drift: 0.5 }));
 
-  m.air({ from: 0, to: 20, seed: 21, width: 1.1, gain: envelope([[0, 0], [1.5, 0.05], [ringCloses, 0.10], [6, 0.035], [14, 0.03], [19.6, 0.12], [20, 0]]), centre: envelope([[0, 260], [ringCloses, 1300], [6, 500], [19.6, 2400]]), pan: (t) => 0.7 * Math.sin(t * 0.9) });
+  m.air({ from: 0, to: ignition + 0.3, seed: 21, width: 1.1, gain: envelope([[0, 0], [1.5, 0.05], [ringCloses, 0.11], [6, 0.035], [titleFolds, 0.04], [ignition - 0.05, 0.16], [ignition + 0.3, 0]]), centre: envelope([[0, 260], [ringCloses, 1300], [6, 500], [ignition, 2600]]), pan: (t) => 0.7 * Math.sin(t * 0.9) });
   m.drop({ at: ringCloses, high: 110, low: note('D1'), fall: 0.35, gain: 0.55, decay: 2.6, knock: 0.05 });
   ['D4', 'A4', 'E5', 'A5'].forEach((n, i) => m.glass({ at: ringCloses + 0.02 * i, freq: note(n), gain: 0.075, pan: [-0.6, 0.5, -0.2, 0.75][i], decay: 3.6 }));
   await rest();
@@ -72,23 +76,24 @@ export async function renderScore({ rest = async () => {} } = {}) {
   await rest();
 
   ['D2', 'A2', 'D3', 'F3', 'A3'].forEach((n, i) =>
-    m.saws({ from: ignition - 0.4, to: 20.6, freq: note(n), gain: envelope([[ignition - 0.4, 0], [ignition + 1.5, 0.028], [17, 0.055], [19.75, 0.125 - i * 0.008], [20.05, 0.05], [20.6, 0]]), cutoff: envelope([[ignition, 120], [16.5, 420], [19.75, 1900], [20.2, 500]]), pan: (i - 2) * 0.32, seed: 51 + i, q: 0.9 }),
+    m.saws({ from: titleFolds, to: ignition + 3.4, freq: note(n), gain: envelope([[titleFolds, 0], [ignition - 0.8, 0.035], [ignition - 0.04, 0.125 - i * 0.008], [ignition + 0.4, 0.085], [ignition + 3.4, 0]]), cutoff: envelope([[titleFolds, 120], [ignition - 0.8, 460], [ignition - 0.04, 2100], [ignition + 1.2, 800], [ignition + 3.4, 200]]), pan: (i - 2) * 0.32, seed: 51 + i, q: 0.9 }),
   );
-  for (let k = 0; k < 7; k++) m.drop({ at: ignition + k, high: 70, low: note('D1'), fall: 0.06, gain: 0.10 + 0.045 * k, decay: 0.34, knock: 0.35 });
+  [5, 3, 1].forEach((k, i) => m.drop({ at: ignition - (k * CHORD) / 16, high: 70, low: note('D1'), fall: 0.06, gain: 0.16 + 0.09 * i, decay: 0.34, knock: 0.35 }));
   await rest();
 
-  const step = 5.5 / 16;
+  const step = CHORD / 16;
   for (const [c, chord] of CHORDS_II.entries()) {
-    const end = chord.at + 5.5;
-    m.drop({ at: chord.at, high: note(chord.bass) * 3, low: note(chord.bass), fall: 0.07, gain: c === 0 ? 0.62 : 0.4, decay: c === 0 ? 2.8 : 1.6, knock: 0.35 });
-    m.saws({ from: chord.at, to: end + 0.7, freq: note(chord.bass) * 2, gain: envelope([[chord.at, 0], [chord.at + 0.25, 0.105], [end, 0.085], [end + 0.7, 0]]), cutoff: envelope([[chord.at, 160], [chord.at + 0.5, 520], [end, 300]]), seed: 70 + c, send: 0.25 });
+    const end = chord.at + CHORD;
+    m.drop({ at: chord.at, high: note(chord.bass) * 3, low: note(chord.bass), fall: 0.07, gain: [0.72, 0.34, 0.42, 0.66, 0.34][c], decay: [3.0, 1.6, 1.6, 2.6, 1.6][c], knock: 0.35 });
+    m.saws({ from: chord.at, to: end + 0.7, freq: note(chord.bass) * 2, gain: envelope([[chord.at, 0], [chord.at + 0.25, 0.06 + 0.045 * chord.level], [end, 0.045 + 0.04 * chord.level], [end + 0.7, 0]]), cutoff: envelope([[chord.at, 160], [chord.at + 0.5, 520], [end, 300]]), seed: 70 + c, send: 0.25 });
     chord.pad.forEach((n, i) =>
-      m.saws({ from: chord.at - 0.1, to: end + 1.2, freq: note(n), gain: envelope([[chord.at - 0.1, 0], [chord.at + 1.1, 0.050], [end - 0.4, 0.055], [end + 1.2, 0]]), cutoff: envelope([[chord.at, 380], [chord.at + 2.6, 900 + 260 * c], [end + 1, 420]]), pan: (i - 1.5) * 0.5, seed: 90 + c * 8 + i, count: 4, detune: 0.005, vibrato: 0.0016, send: 0.6 }),
+      m.saws({ from: chord.at - 0.1, to: end + 1.2, freq: note(n), gain: envelope([[chord.at - 0.1, 0], [chord.at + 1.1, 0.026 + 0.026 * chord.level], [end - 0.4, 0.028 + 0.028 * chord.level], [end + 1.2, 0]]), cutoff: envelope([[chord.at, 380], [chord.at + 2.6, 620 + 900 * chord.level], [end + 1, 420]]), pan: (i - 1.5) * 0.5, seed: 90 + c * 8 + i, count: 4, detune: 0.005, vibrato: 0.0016, send: 0.6 }),
     );
     for (let k = 0; k < 16; k++) {
       const t = chord.at + k * step;
       const accent = k % 4 === 0 ? 1 : k % 2 === 0 ? 0.7 : 0.5;
-      const level = envelope([[20, 0.45], [26, 0.7], [diskSkim, 1.15], [40, 0.9], [42, 0.3]])(t);
+      const next = CHORDS_II[c + 1]?.level ?? 0.25;
+      const level = chord.level + (next - chord.level) * (k / 16) ** 2;
       m.glass({ at: t, freq: note(chord.arp[[0, 2, 1, 3, 2, 1, 3, 0][k % 8]]), gain: 0.050 * accent * level, pan: 0.75 * Math.sin(k * 0.785 + c), decay: 0.75, send: 0.55, bright: 0.6 });
       if (k % 2 === 0) m.drop({ at: t, high: 95, low: note(chord.bass) * 2, fall: 0.025, gain: 0.17 * accent * level, decay: 0.16, knock: 0.5, send: 0.12 });
     }
@@ -100,11 +105,11 @@ export async function renderScore({ rest = async () => {} } = {}) {
     const u = rand();
     m.glass({ at: moonClosest - 1.6 + 3 * u, freq: 1900 + 4200 * rand(), gain: 0.012 + 0.012 * rand(), pan: -0.9 + 1.8 * u, decay: 0.22 + 0.4 * rand(), send: 0.8, bright: 0.5 });
   }
-  m.air({ from: 32, to: 43, seed: 78, width: 1, gain: envelope([[32, 0], [diskSkim, 0.13], [39, 0.10], [43, 0]]), centre: (t) => 700 + 500 * Math.sin(t * 2.1) * Math.sin(t * 0.77), pan: (t) => 0.9 * Math.sin(t * 1.7) });
+  m.air({ from: diskSkim - 3, to: diskSkim + 9, seed: 78, width: 1, gain: envelope([[diskSkim - 3, 0], [diskSkim, 0.13], [diskSkim + 5, 0.11], [diskSkim + 9, 0]]), centre: (t) => 700 + 500 * Math.sin(t * 2.1) * Math.sin(t * 0.77), pan: (t) => 0.9 * Math.sin(t * 1.7) });
   await rest();
 
   ['D5', 'A5', 'E6'].forEach((n, i) =>
-    m.saws({ from: 41, to: 56, freq: note(n), gain: envelope([[41, 0], [44.5, 0.018], [54, 0.030], [56, 0]]), cutoff: envelope([[41, 900], [55, 4200]]), pan: (i - 1) * 0.7, seed: 130 + i, count: 5, detune: 0.005, vibrato: 0.003, send: 0.9 }),
+    m.saws({ from: eye - 0.5, to: spinEnd + 1.6, freq: note(n), gain: envelope([[eye - 0.5, 0], [spinStart, 0.020], [spinEnd - 0.4, 0.030], [spinEnd + 1.6, 0]]), cutoff: envelope([[eye, 900], [spinEnd, 4200]]), pan: (i - 1) * 0.7, seed: 130 + i, count: 5, detune: 0.005, vibrato: 0.003, send: 0.9 }),
   );
   CLIMB.forEach((chord, c) => {
     const end = CLIMB[c + 1]?.at ?? spinEnd;
@@ -125,31 +130,32 @@ export async function renderScore({ rest = async () => {} } = {}) {
 
   m.drop({ at: spinEnd, high: 130, low: note('D1'), fall: 0.12, gain: 0.8, decay: 3.4, knock: 0.5 });
   ['D2', 'A2', 'D3', 'F#3', 'A3', 'D4', 'E4', 'F#4', 'A4'].forEach((n, i) =>
-    m.saws({ from: spinEnd - 0.05, to: 66.2, freq: note(n), gain: envelope([[spinEnd - 0.05, 0], [spinEnd + 0.2, 0.075], [58, 0.042], [ringSkim - 0.1, 0.088], [ringSkim + 0.7, 0.080], [64, 0.038], [66.2, 0]]), cutoff: envelope([[spinEnd, 700], [spinEnd + 0.5, 2100], [58, 1000], [ringSkim, 3400], [64, 700]]), pan: ((i % 5) - 2) * 0.38, seed: 210 + i, count: 4, send: 0.65, vibrato: 0.0012 }),
+    m.saws({ from: spinEnd - 0.05, to: dark, freq: note(n), gain: envelope([[spinEnd - 0.05, 0], [spinEnd + 0.2, 0.075], [ringSkim - 1.4, 0.042], [ringSkim - 0.1, 0.088], [ringSkim + 0.7, 0.080], [dark - 1.8, 0.044], [dark, 0]]), cutoff: envelope([[spinEnd, 700], [spinEnd + 0.5, 2100], [ringSkim - 1.4, 1000], [ringSkim, 3400], [dark - 1.8, 700], [dark, 140]]), pan: ((i % 5) - 2) * 0.38, seed: 210 + i, count: 4, send: 0.65, vibrato: 0.0012 }),
   );
-  m.air({ from: 57.6, to: ringSkim + 3, seed: 91, width: 0.9, gain: envelope([[57.6, 0], [ringSkim - 0.05, 0.22], [ringSkim + 0.5, 0.07], [ringSkim + 3, 0]]), centre: envelope([[57.6, 300], [ringSkim, 5200], [ringSkim + 3, 900]]), pan: (t) => Math.sin(t * 2.4) * 0.6 });
+  m.air({ from: ringSkim - 2.2, to: ringSkim + 3, seed: 91, width: 0.9, gain: envelope([[ringSkim - 2.2, 0], [ringSkim - 0.05, 0.22], [ringSkim + 0.5, 0.07], [ringSkim + 3, 0]]), centre: envelope([[ringSkim - 2.2, 300], [ringSkim, 5200], [ringSkim + 3, 900]]), pan: (t) => Math.sin(t * 2.4) * 0.6 });
   m.drop({ at: ringSkim, high: 150, low: note('D1'), fall: 0.16, gain: 0.85, decay: 3.2, knock: 0.45 });
   ['D5', 'F#5', 'A5', 'D6', 'E6', 'F#6', 'A6'].forEach((n, i) => m.glass({ at: ringSkim + i * 0.075, freq: note(n), gain: 0.075 - i * 0.005, pan: Math.sin(i * 1.9) * 0.85, decay: 3.4, send: 0.85 }));
   await rest();
 
-  const pulses = receivedPulses(64.5, black, 0.92);
+  m.drop({ at: turnOutward + 0.9, high: 96, low: note('D1'), fall: 0.2, gain: 0.5, decay: 2.6, knock: 0.1, send: 0.4 });
+  const pulses = receivedPulses(ringSkim + 2, black, 2.6);
   pulses.forEach((t, i) => {
     const gap = (pulses[i + 1] ?? t + 0.02) - t;
-    const depth = (t - 64.5) / (black - 64.5);
+    const depth = Math.max(0, (t - turnOutward) / (black - turnOutward));
     m.drop({ at: t, high: 90 + 60 * depth, low: 40 + 34 * depth, fall: 0.03, gain: (0.42 - 0.12 * depth) * Math.min(1, gap / 0.13), decay: Math.min(0.2, 0.05 + gap * 0.3), knock: 0.45, send: 0.2, pan: 0.3 * Math.sin(i * 2.2) });
   });
   const start = ['D3', 'F3', 'A3', 'C4', 'E4', 'G4', 'Bb4', 'D5'].map(note);
   const target = note('D4');
   start.forEach((f, i) =>
     m.saws({
-      from: 65,
+      from: turnOutward - 0.2,
       to: black,
       freq: (t) => {
-        const s = Math.min(1, Math.max(0, (t - turnOutward) / (75.6 - turnOutward)));
-        return f * (target / f) ** (s * s * (3 - 2 * s)) * Math.min(cameraLapse(65) / cameraLapse(t), 40) ** 0.34;
+        const s = Math.min(1, Math.max(0, (t - turnOutward) / (black - 0.4 - turnOutward)));
+        return f * (target / f) ** (s * s * (3 - 2 * s)) * Math.min(cameraLapse(turnOutward - 0.2) / cameraLapse(t), 40) ** 0.34;
       },
-      gain: envelope([[65, 0], [68, 0.030], [73, 0.056], [75.8, 0.095], [black - 0.02, 0.10], [black, 0]]),
-      cutoff: envelope([[65, 420], [70, 900], [74, 2600], [black, 9000]]),
+      gain: envelope([[turnOutward - 0.2, 0], [turnOutward + 1.3, 0.038], [black - 3, 0.056], [black - 0.8, 0.095], [black - 0.02, 0.115], [black, 0]]),
+      cutoff: envelope([[turnOutward - 0.2, 420], [turnOutward + 1.4, 1100], [black - 5, 1200], [black - 2, 2800], [black, 9500]]),
       pan: ((i % 4) - 1.5) * 0.55,
       seed: 260 + i,
       count: 3,
@@ -157,7 +163,7 @@ export async function renderScore({ rest = async () => {} } = {}) {
       send: 0.5,
     }),
   );
-  m.air({ from: 67, to: black, seed: 95, width: 0.6, gain: envelope([[67, 0], [73, 0.10], [black - 0.03, 0.42], [black, 0]]), centre: envelope([[67, 500], [73, 2200], [black, 9500]]), pan: (t) => 0.5 * Math.sin(t * t * 0.09) });
+  m.air({ from: turnOutward, to: black, seed: 95, width: 0.6, gain: envelope([[turnOutward, 0], [turnOutward + 1, 0.09], [black - 3, 0.10], [black - 0.03, 0.46], [black, 0]]), centre: envelope([[turnOutward, 500], [black - 3, 2200], [black, 9500]]), pan: (t) => 0.5 * Math.sin(t * t * 0.09) });
   await rest();
 
   m.drop({ at: black, high: 58, low: 24, fall: 0.8, gain: 0.42, decay: 1.7, knock: 0, send: 0.5 });

@@ -38,17 +38,18 @@ float arcD(vec2 p, vec2 c, float r, float mid, float halfSpan) {
   q = vec2(k * q.x + s * q.y, abs(k * q.y - s * q.x));
   return atan(q.y, q.x) < halfSpan ? abs(length(q) - r) : length(q - r * vec2(cos(halfSpan), sin(halfSpan)));
 }
-const float LETTER_PITCH = 1.42;
+const float LETTER_AT[8] = float[8](-4.75, -3.21, -1.69, -0.13, 1.27, 2.60, 3.65, 4.85);
 float titleD(vec2 p) {
-  p.x += 3.5 * LETTER_PITCH;
-  float cell = clamp(floor(p.x / LETTER_PITCH + 0.5), 0.0, 7.0);
-  vec2 q = p - vec2(cell * LETTER_PITCH, 0.0);
-  int k = int(cell);
+  int k = 0;
+  float nearest = 1e3;
+  for (int i = 0; i < 8; i++) {
+    float off = abs(p.x - LETTER_AT[i]);
+    if (off < nearest) { nearest = off; k = i; }
+  }
+  vec2 q = p - vec2(LETTER_AT[k], 0.0);
   float d = 1e3;
   if (k == 0) {
-    d = arcD(q, vec2(0.0), 0.5, 3.185, 2.485);
-    d = min(d, segD(q, vec2(0.1, 0.0), vec2(0.5, 0.0)));
-    d = min(d, segD(q, vec2(0.5, 0.0), vec2(0.408, -0.29)));
+    d = min(arcD(q, vec2(0.0), 0.5, 3.4907, 2.7925), segD(q, vec2(0.13, 0.0), vec2(0.5, 0.0)));
   } else if (k == 1 || k == 4) {
     d = segD(q, vec2(-0.3, -0.5), vec2(-0.3, 0.5));
     d = min(d, segD(q, vec2(-0.3, 0.5), vec2(0.32, 0.5)));
@@ -70,5 +71,34 @@ float titleD(vec2 p) {
     d = arcD(q, vec2(0.0), 0.5, 3.1415927, 2.41);
   }
   return d;
+}
+`;
+
+/** Numerals and the few signs of the spin readout, in the same stroke. */
+export const NUMERALS = /* glsl */ `
+float numeralD(vec2 q, int k) {
+  if (k == 0) return abs(length(vec2(q.x, q.y - clamp(q.y, -0.21, 0.21))) - 0.29);
+  if (k == 1) return min(segD(q, vec2(0.06, -0.5), vec2(0.06, 0.5)), segD(q, vec2(0.06, 0.5), vec2(-0.16, 0.33)));
+  if (k == 2) return min(arcD(q, vec2(0.0, 0.22), 0.28, 1.12, 1.75), min(segD(q, vec2(0.226, 0.055), vec2(-0.28, -0.5)), segD(q, vec2(-0.28, -0.5), vec2(0.29, -0.5))));
+  if (k == 3) return min(arcD(q, vec2(0.0, 0.25), 0.25, 0.55, 2.1), arcD(q, vec2(0.0, -0.225), 0.275, -0.55, 2.1));
+  if (k == 4) return min(segD(q, vec2(0.12, -0.5), vec2(0.12, 0.5)), min(segD(q, vec2(0.12, 0.5), vec2(-0.32, -0.22)), segD(q, vec2(-0.32, -0.22), vec2(0.32, -0.22))));
+  if (k == 5) return min(arcD(q, vec2(-0.02, -0.19), 0.31, -0.25, 2.3), min(segD(q, vec2(-0.2, 0.07), vec2(-0.16, 0.5)), segD(q, vec2(-0.16, 0.5), vec2(0.25, 0.5))));
+  if (k == 6) return min(abs(length(q - vec2(0.0, -0.21)) - 0.29), segD(q, vec2(-0.255, -0.07), vec2(0.10, 0.5)));
+  if (k == 7) return min(segD(q, vec2(-0.28, 0.5), vec2(0.28, 0.5)), segD(q, vec2(0.28, 0.5), vec2(-0.1, -0.5)));
+  if (k == 8) return min(abs(length(q - vec2(0.0, 0.265)) - 0.235), abs(length(q - vec2(0.0, -0.235)) - 0.265));
+  if (k == 9) return min(abs(length(q - vec2(0.0, 0.21)) - 0.29), segD(q, vec2(0.255, 0.07), vec2(-0.10, -0.5)));
+  if (k == 10) return length(q - vec2(0.0, -0.47));
+  if (k == 11) return min(abs(length(q - vec2(-0.02, -0.21)) - 0.29), segD(q, vec2(0.28, 0.08), vec2(0.28, -0.5)));
+  vec2 s = q - vec2(0.0, 0.36);
+  return min(segD(s, vec2(0.0, -0.14), vec2(0.0, 0.14)), min(segD(s, vec2(-0.121, -0.07), vec2(0.121, 0.07)), segD(s, vec2(-0.121, 0.07), vec2(0.121, -0.07))));
+}
+/** Distance to the text a* 0.000 centred on the origin, with cap height 1. */
+float readoutD(vec2 p, int thousandths) {
+  float d = min(numeralD(p - vec2(-2.45, 0.0), 11), numeralD(p - vec2(-1.86, 0.0), 12));
+  d = min(d, numeralD(p - vec2(-0.62, 0.0), thousandths / 1000));
+  d = min(d, numeralD(p - vec2(-0.05, 0.0), 10));
+  d = min(d, numeralD(p - vec2(0.52, 0.0), thousandths / 100 % 10));
+  d = min(d, numeralD(p - vec2(1.42, 0.0), thousandths / 10 % 10));
+  return min(d, numeralD(p - vec2(2.32, 0.0), thousandths % 10));
 }
 `;

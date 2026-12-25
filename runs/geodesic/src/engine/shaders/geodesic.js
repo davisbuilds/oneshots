@@ -94,11 +94,11 @@ vec3 plasma(float r, float phi, float zeta, float omega, float lag, float footpr
   if (uDiskDetail > 0.0 && footprint < 0.035) {
     float fade = uDiskDetail * smoothstep(0.035, 0.008, footprint);
     vec3 p = vec3(q.x * 24.0 + field.y * 0.02, log(r) * 31.0 + field.x * 0.05, zeta * 0.16 + 0.4);
-    vec4 grain = textureLod(uNoise, p + vec3(2.4 * log(r) * 3.8, 0.0, 0.0), 0.0);
+    vec4 grain = textureLod(uNoise, p + vec3(2.4 * log(r) * 3.8, 0.0, 0.0), max(log2(footprint * 2200.0), 0.0));
     field.x += fade * (grain.g - 0.586) * 4.2;
     if (footprint < 0.012) {
       float close = uDiskDetail * smoothstep(0.012, 0.003, footprint);
-      vec4 thread = textureLod(uNoise, vec3(q.x * 61.0 + grain.r * 0.09, log(r) * 118.0 + grain.a * 0.12, zeta * 0.33 + 0.1), 0.0);
+      vec4 thread = textureLod(uNoise, vec3(q.x * 61.0 + grain.r * 0.09, log(r) * 118.0 + grain.a * 0.12, zeta * 0.33 + 0.1), max(log2(footprint * 8000.0), 0.0));
       field.x += close * (thread.g - 0.586) * 3.4;
       field.y += close * (thread.r - 0.5) * 3.0;
     }

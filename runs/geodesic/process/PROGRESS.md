@@ -136,3 +136,53 @@ else, so on small speakers the harmony would have been gone. Rebalanced by
 voice; now -14.4 LUFS, -1.1 dB peak, loudest at the ring skim.
 
 A 960 × 402 preview of the whole film is rendering for outside eyes.
+
+## 05:05 First critique round
+
+Three outside reviewers, working independently, saw only frames of the first
+cut: no code, no notes from me. An editor and cinematographer gave it 5.5/10, a
+visual-effects supervisor 5.5/10, and an astrophysicist 8/10 for scientific
+honesty. The astrophysicist wrote a separate ray tracer and measured the
+stills against it: the Einstein ring at 3.4 s, the four disk edges at 16 s, the
+photon-ring width ratio at 43 s and the Kerr curve at 60.5 s all agreed to a few
+pixels.
+
+What they agreed was wrong:
+
+| Finding | Cause | What changed |
+|---|---|---|
+| Dotted light and dark hairlines crossing the near gas ([09](snapshots/09-first-cut-hairlines.webp)) | My bug. The ribbon of extra photon-ring samples was placed again for every shutter sample, so pixels at its edge were averaged with the wrong weight. Frozen test frames never showed it | One ribbon per frame, wide enough for the whole shutter interval |
+| "A camera that does not know it is falling": in Act IV the shadow never filled the frame | The camera turned outward too early | The shadow swallows the picture, a held near-black beat, then the turn |
+| Halo fizzles at the end | Exposure fell as the disk shrank | Collapse to a star, flood to white, cut to black from the maximum |
+| No sense of speed over the disk; flat tan slabs | Camera inside the haze, looking along it | Height 1.3 to 2.6 M, moving against the gas, looking toward the side that approaches |
+| Moon looks like a pebble under studio light | Three hard lights, one of them blue; terrain noise too strong | Broad warm sources in the disk's direction, craters and strata, dark side left dark |
+| Tail is gravel | 90,000 points | A raymarched vapour stream that the moon shadows |
+| One-hue gold palette | One temperature and a warm grade | Radial temperature contrast, white approaching side, amber and red rim |
+| Blue haze inside the shadow | Bloom and streak kept the blue of clipped light | Glare desaturated and cut in Acts III and IV |
+| A disk you can see through | Optical depth too low | Opacity more than doubled and a floor put under the gaps; only the ragged rim is thin |
+| Spin-up reads as a pull-back | Distance changed with spin | Distance held, and a small a* readout inside the shadow |
+
+Two criticisms I did not act on, and why. "Hovering will be read as falling" is
+fair, but a falling camera sees most of the sky stay open, and the closing
+window is the reason Act IV exists; the README says plainly that the camera is
+held at rest at every radius. "The moon is far too big" is also fair; it stays
+big because it is there for scale, and the README says so.
+
+## 05:25 Rebuilding the picture
+
+- Plasma volume rewritten: strands at several scales, each band-limited to the
+  grid it is baked on. The "fur" was aliasing.
+- Stars are integrated analytically along their path during the exposure, so
+  motion draws a streak instead of a row of dots.
+- The first palette pass overshot to blue; the second to mustard. What worked
+  was physics, not grading: more radial temperature contrast, so the rim is
+  actually cooler.
+- The galaxy's orientation and the moon's phase were re-chosen together, so the
+  galactic lane is behind the hole at 3 s, beside it through Act II, standing on
+  the horizon of the disk during the skim, and arched across the last window.
+
+## 05:35 Score re-timed
+
+One chord now lasts exactly half the time from ignition to the moon, which puts
+ignition, moon and skim on downbeats. The near-black beat at 63 s drops to
+-30 dB with only the received clock pulses left.

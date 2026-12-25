@@ -1,4 +1,4 @@
-import { HASH, HEADER, LETTERS } from './common.js';
+import { HASH, HEADER, LETTERS, NUMERALS } from './common.js';
 
 /** Geodesic and accumulation targets hold c / (1 + peak/4) so that averaging samples stays clean at very bright edges. */
 export const RESOLVE = /* glsl */ `${HEADER}
@@ -77,7 +77,7 @@ void main() {
   outColor = vec4(s / total, 1.0);
 }`;
 
-export const FINISH = /* glsl */ `${HEADER}${HASH}${LETTERS}
+export const FINISH = /* glsl */ `${HEADER}${HASH}${LETTERS}${NUMERALS}
 in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uScene;
@@ -95,6 +95,8 @@ uniform float uSaturation;
 uniform float uHueKeep;
 uniform float uFrame;
 uniform vec4 uCard;
+uniform vec4 uReadout;
+uniform float uSpin;
 
 vec3 aces(vec3 v) {
   const mat3 inM = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
@@ -135,8 +137,15 @@ void main() {
     float line = titleD((p - vec2(0.0, uCard.z)) / uCard.y);
     float soft = 0.75 / (uResolution.y * uCard.y);
     float ink = smoothstep(uCard.w + soft, uCard.w - soft, line);
-    float rule = smoothstep(0.75, 0.0, abs(p.y + 0.105) * uResolution.y - 0.3) * smoothstep(0.05, 0.049, abs(p.x));
-    colour += (ink * 0.95 + exp(-line * 10.0) * 0.012 + rule * 0.30) * vec3(1.0, 0.965, 0.91) * uCard.x;
+    colour += (ink * 0.95 + exp(-line * 10.0) * 0.012) * vec3(1.0, 0.965, 0.91) * uCard.x;
+  }
+  if (uReadout.x > 0.0) {
+    vec2 p = (gl_FragCoord.xy - 0.5 * uResolution - uReadout.zw) / (uReadout.y * uResolution.y);
+    if (abs(p.x) < 4.0 && abs(p.y) < 1.0) {
+      float soft = 0.75 / (uResolution.y * uReadout.y);
+      float line = readoutD(p, int(uSpin * 1000.0 + 0.5));
+      colour += smoothstep(0.032 + soft, 0.032 - soft, line) * vec3(1.0, 0.93, 0.82) * 0.42 * uReadout.x;
+    }
   }
   vec3 mapped = encode(filmic(colour));
   vec3 n1 = hash3(ivec3(gl_FragCoord.xy, int(uFrame) * 2));

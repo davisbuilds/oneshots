@@ -20,6 +20,8 @@ const HALF = {
 };
 
 const BLOOM_LEVELS = 8;
+/** Picture height, in pixels, at which the bloom pyramid has no extra levels. Taller pictures add levels, so the glow keeps its size on screen. */
+const BLOOM_HEIGHT = 402;
 const PLASMA_LAYERS = 6;
 const RING_SAMPLES = 96;
 const RING_POINTS = 2 * RING_SAMPLES - 2;
@@ -47,7 +49,7 @@ export function orientation({ yaw = 0, pitch = 0, roll = 0 }) {
 }
 
 /** Radial contrast of the photographed disk: 1 is the exact Page-Thorne flux, lower values compress it. */
-export const FLUX_CONTRAST = 0.62;
+export const FLUX_CONTRAST = 1;
 /** Radial contrast of the disk's temperature: 1 is the exact effective temperature, flux ^ ¼. */
 export const TEMPERATURE_CONTRAST = 1.5;
 const IRRADIATED_FRACTION = 0.05;
@@ -206,6 +208,8 @@ export class Engine {
         uHueKeep: 0.55,
         uFrame: 0,
         uCard: new THREE.Vector4(),
+        uReadout: new THREE.Vector4(),
+        uSpin: 0,
       }),
     };
     const rays = this.passes.geodesic;
@@ -366,13 +370,15 @@ export class Engine {
     targets.scene = make(w, h);
     targets.down = [];
     targets.up = [];
-    for (let i = 0; i < BLOOM_LEVELS; i++) {
+    targets.extra = Math.max(0, Math.round(Math.log2(h / BLOOM_HEIGHT)));
+    const levels = BLOOM_LEVELS + targets.extra;
+    for (let i = 0; i < levels; i++) {
       const lw = Math.ceil(w / 2 ** (i + 1));
       const lh = Math.ceil(h / 2 ** (i + 1));
       targets.down.push(make(lw, lh));
       targets.up.push(make(lw, lh));
     }
-    targets.tight = make(Math.ceil(w / 2), Math.ceil(h / 2));
+    targets.tight = make(targets.up[targets.extra].width, targets.up[targets.extra].height);
     targets.streak = make(Math.ceil(w / 4), Math.ceil(h / 4));
     this.targets = targets;
     this.foreground?.setSize(w, h);
@@ -466,6 +472,7 @@ export class Engine {
   renderSample(shot, quality, { jitter = [0, 0], stratum = 0, target = this.targets.sample, debug = 0, ring = false, keep = false } = {}) {
     const u = this.passes.geodesic.uniforms;
     const camera = this.applyShot(shot, quality);
+    this.lastCamera = camera;
     u.uResolution.value.set(this.targets.w, this.targets.h);
     u.uJitter.value.set(jitter[0], jitter[1]);
     u.uStratum.value = stratum;
@@ -504,6 +511,19 @@ export class Engine {
       (d) => d && d[2] > 0.08 && [((d[0] / d[2]) * 0.5 * h) / camera.tan, ((d[1] / d[2]) * 0.5 * h) / camera.tan],
     );
     return points.some((p) => !p || !Number.isFinite(p[0] + p[1])) ? null : points;
+  }
+
+  /** Centre of the shadow's bounding box in display pixels from the middle of the picture, for lettering set inside it. */
+  shadowCentre(shot) {
+    const points = shot.readoutAlpha > 0 && this.criticalPixels(this.lastCamera);
+    if (!points) return [0, 0];
+    const scale = this.height / this.targets.h / 2;
+    return [0, shot.readoutLift].map((lift, k) => {
+      const v = points.map((p) => p[k]);
+      const low = Math.min(...v);
+      const high = Math.max(...v);
+      return scale * (low + high + lift * (high - low));
+    });
   }
 
   /**
@@ -632,7 +652,7 @@ export class Engine {
   /** Mean displayed luminance of an earlier frame, read back without stalling the GPU. */
   readMeter() {
     const { gl, meter } = this;
-    const source = this.targets.down[BLOOM_LEVELS - 1];
+    const source = this.targets.down.at(-1);
     if (meter.sync) {
       const state = gl.clientWaitSync(meter.sync, 0, 0);
       if (state === gl.TIMEOUT_EXPIRED) return meter.value;
@@ -672,7 +692,7 @@ export class Engine {
     resolve.uniforms.uExposure.value = shot.exposure;
     this.draw(resolve, t.scene);
     let from = t.scene;
-    for (let i = 0; i < BLOOM_LEVELS; i++) {
+    for (let i = 0; i < t.down.length; i++) {
       down.uniforms.uSource.value = from.texture;
       down.uniforms.uTexel.value.set(1 / from.width, 1 / from.height);
       down.uniforms.uFirst.value = i === 0;
@@ -692,16 +712,17 @@ export class Engine {
         current = target;
       }
     };
-    climb(3, 0, t.tight, 0.72);
-    climb(BLOOM_LEVELS - 1, 2, t.up[2], 1.02);
-    streak.uniforms.uSource.value = t.down[3].texture;
+    const wide = t.up[2 + t.extra];
+    climb(3 + t.extra, t.extra, t.tight, 0.72);
+    climb(t.down.length - 1, 2 + t.extra, wide, 1.02);
+    streak.uniforms.uSource.value = t.down[3 + t.extra].texture;
     streak.uniforms.uReach.value = 0.24;
     this.draw(streak, t.streak);
 
     const f = finish.uniforms;
     f.uScene.value = t.scene.texture;
     f.uTight.value = t.tight.texture;
-    f.uWide.value = t.up[2].texture;
+    f.uWide.value = wide.texture;
     f.uStreak.value = t.streak.texture;
     f.uResolution.value.set(this.width, this.height);
     f.uBloom.value.set(0.042 * shot.bloom, 0.009 * shot.veil, shot.streak, 1);
@@ -714,6 +735,8 @@ export class Engine {
     f.uHueKeep.value = shot.hueKeep;
     f.uFrame.value = frame % 65536;
     f.uCard.value.set(shot.cardAlpha, shot.cardSize, shot.cardOffset, shot.titleStroke);
+    f.uSpin.value = shot.spin;
+    f.uReadout.value.set(shot.readoutAlpha, shot.readoutSize, ...this.shadowCentre(shot));
     this.draw(finish, null);
   }
 
