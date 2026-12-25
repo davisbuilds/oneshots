@@ -17,6 +17,9 @@ import {
 const add = (p, q, s = 1) => p.map((v, i) => v + s * q[i]);
 
 /** Flat drawing frame of a camera at azimuth 0: eye position and view axes. */
+/** The vapour is soft, so within one light sample only every so many moments march it again. */
+const VAPOUR_STRIDE = 5;
+
 export function drawingCamera({ observer, orientation }) {
   const { r, theta } = observer;
   const s = Math.sin(theta);
@@ -212,11 +215,11 @@ export class Foreground {
     const set = (i, d, temperature, power) => {
       uSun.value[i].fromArray(normalize(d));
       const p = power * shot.diskGain * shot.moonLight;
-      uSunColor.value[i].fromArray(tint(temperature).map((v) => (0.35 + 0.65 * v) * p));
+      uSunColor.value[i].fromArray(tint(temperature).map((v) => (0.24 + 0.76 * v) * p));
     };
-    set(0, [-1, 0, 0.16], t * 1.7, 1.5);
-    set(1, [-0.86, -0.5, 0.10], t * 2.3, 1.1);
-    set(2, [-0.86, 0.5, 0.05], t * 1.1, 0.6);
+    set(0, [-1, 0, 0.16], t * 1.45, 1.9);
+    set(1, [-0.86, -0.5, 0.10], t * 1.75, 1.3);
+    set(2, [-0.86, 0.5, 0.05], t * 1.1, 0.8);
     uGain.value = Math.min(g ** 4, 4);
     uAmbient.value = 5.0 * shot.skyGain;
     uTumble.value = shot.time * 0.05;
@@ -245,8 +248,8 @@ export class Foreground {
     const [now, frame] = this.means;
     const { uniforms } = this.gather;
     this.clear(now);
-    for (const { shot, camera, jitter } of moments) {
-      if (!this.render(shot, camera, jitter)) return null;
+    for (const [i, { shot, camera, jitter }] of moments.entries()) {
+      if (!this.render(shot, camera, jitter, i % VAPOUR_STRIDE === 0)) return null;
       const { color, distance, glow } = this.layer();
       uniforms.uColor.value = color;
       uniforms.uDistance.value = distance;
@@ -259,7 +262,7 @@ export class Foreground {
     return this.layer(now);
   }
 
-  render(shot, camera, jitter) {
+  render(shot, camera, jitter, vapour = true) {
     const showMoon = shot.moon > 0;
     this.extras.forEach((x) => (x.group.visible = x.visible));
     const extras = this.extras.filter((x) => x.visible);
@@ -287,6 +290,7 @@ export class Foreground {
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.clear(true, true, false);
     this.renderer.render(this.scene, this.camera);
+    if (!vapour) return true;
     this.renderer.setRenderTarget(this.glowTarget);
     this.renderer.clear(true, false, false);
     if (showMoon) this.renderer.render(this.glowScene, this.camera);

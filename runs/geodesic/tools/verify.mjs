@@ -105,11 +105,11 @@ async function verifyBrowser() {
       await page.mouse.move(400, 300);
       await page.evaluate(() => {
         const s = document.getElementById('scrub');
-        s.value = 30;
+        s.value = 28;
         s.dispatchEvent(new Event('input', { bubbles: true }));
       });
       const { t } = await state();
-      assert.ok(t >= 29.9 && t < 33, `t ${t}`);
+      assert.ok(t >= 27.9 && t < 31, `t ${t}`);
       await page.click('#chapters li:nth-child(3) button');
       const after = await state();
       assert.ok(after.t >= CHAPTERS[2].at && after.t < CHAPTERS[2].at + 3, `t ${after.t}`);
@@ -192,13 +192,11 @@ async function verifyBrowser() {
 
     await check('H hides the instruments and brings them back', async () => {
       await page.evaluate(() => document.activeElement?.blur());
-      const opacity = () => page.evaluate(() => Number(getComputedStyle(document.getElementById('hud')).opacity));
+      const settles = (value) => until((v) => Number(getComputedStyle(document.getElementById('hud')).opacity) === v, value);
       await page.keyboard.press('h');
-      await page.waitForTimeout(700);
-      assert.equal(await opacity(), 0);
+      await settles(0);
       await page.keyboard.press('h');
-      await page.waitForTimeout(700);
-      assert.equal(await opacity(), 1);
+      await settles(1);
     });
 
     await check('free fall crosses the horizon and the telemetry says so', async () => {
@@ -215,7 +213,7 @@ async function verifyBrowser() {
     });
 
     await check('every act draws a distinct picture, and a repeated frame is identical', async () => {
-      const times = [3, 9, 12.2, 19, 26, 34, 45, 52, 60, 66, 70.5, 78];
+      const times = [3, 9, 12.4, 18, 24.5, 31, 40, 46, 51.5, 57.5, 62.5, 73];
       const { pictures, same } = await page.evaluate(async (times) => {
         const g = window.geodesic;
         g.observatory.stopped = true;
@@ -367,7 +365,7 @@ async function verifyFilm() {
     return `offset ${best[1]} samples`;
   });
 
-  await check('pictures are present through every act', async () => {
+  await check('pictures are present through every act, dark only where the film means it', async () => {
     const { execFileSync } = await import('node:child_process');
     const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', 'fps=2,scale=32:14,format=gray', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 26 });
     const size = 32 * 14;
@@ -376,7 +374,8 @@ async function verifyFilm() {
       const picture = raw.subarray(i * size, (i + 1) * size);
       if (Math.max(...picture) < 24) dark.push(i / 2);
     }
-    const stray = dark.filter((t) => t > 0.5 && t < CUES.horizon - 1 && Math.abs(t - CUES.moonClosest) > 0.6);
+    const planned = (t) => Math.abs(t - CUES.moonClosest) <= 0.6 || (t >= CUES.dark - 0.5 && t <= CUES.turnOutward + 1);
+    const stray = dark.filter((t) => t > 0.5 && t < CUES.horizon - 1 && !planned(t));
     assert.deepEqual(stray, [], `dark at ${stray}`);
     return `dark only around ${dark.join(', ') || 'nothing'} s`;
   });

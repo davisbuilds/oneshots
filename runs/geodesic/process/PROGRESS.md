@@ -233,7 +233,7 @@ looked for causes before touching anything artistic.
 | Vapour ends on flat planes and greys the shadow | Density was not zero at its box. Bigger box, feathered walls, thin close to the lens |
 | A ruled line in the star field at 64 s | Star brightness changed where camera motion passed 0.7 pixels and the code took another path. Star cells too small to resolve now melt into their mean glow, which also cured the salt look |
 | Fishnet and leopard spots in the gas | Ridged noise forms closed cells. Replaced by smooth noise stretched 20 to 30 times along the flow |
-| Near gas is an out-of-focus cloud with sandy speckle | A grazing ray averaged the detail over a long path. The finest layers are now read where the ray meets the bright layer and filtered by its slant; three times the samples along the ray, which cost almost nothing |
+| Near gas is an out-of-focus cloud with sandy speckle | A grazing ray averaged the detail over a long path. The finest layers are now read where the ray meets the bright layer and filtered by its slant |
 | Dotted inner ring | 32 extra samples per pixel in its ribbon instead of 12 |
 | "Polished wood": brown against white | Colour now follows brightness more steeply on a cooler base: crimson, orange, gold, white |
 | Ignition rushed, in shards | A thread of light at the inner edge, spreading outward for 2.4 s |

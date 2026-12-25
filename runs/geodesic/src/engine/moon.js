@@ -67,8 +67,8 @@ function fracture(rand) {
       made += 1;
     }
   };
-  scatter(4, 0.42, 0.024, 26, (d) => (along(d) > 0.74 ? d.map((v) => v * (0.74 + 0.16 * rand())) : null));
-  scatter(150, 0.10, 0.006, 11, (d) => (along(d) > 0.60 ? d.map((v) => v * (0.60 + 0.38 * rand())) : null));
+  scatter(7, 0.30, 0.016, 20, (d) => (along(d) > 0.70 ? d.map((v) => v * (0.74 + 0.16 * rand())) : null));
+  scatter(380, 0.058, 0.0020, 7, (d) => (along(d) > 0.60 ? d.map((v) => v * (0.60 + 0.38 * rand())) : null));
   return seeds;
 }
 

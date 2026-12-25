@@ -140,7 +140,7 @@ void main() {
   }
   if (uReadout.x > 0.0) {
     vec2 p = (gl_FragCoord.xy - 0.5 * uResolution - uReadout.zw) / (uReadout.y * uResolution.y);
-    if (abs(p.x) < 4.0 && abs(p.y) < 1.0) {
+    if (abs(p.x) < 5.0 && abs(p.y) < 1.0) {
       float soft = 0.75 / (uResolution.y * uReadout.y);
       float line = readoutD(p, int(uSpin * 1000.0 + 0.5));
       colour += smoothstep(0.032 + soft, 0.032 - soft, line) * vec3(1.0, 0.93, 0.82) * 0.42 * uReadout.x;

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { before, test } from 'node:test';
+import { runInThisContext } from 'node:vm';
 import { horizonRadius, iscoRadius } from '../src/physics/kerr.js';
+import { buildMoon } from '../src/engine/moon.js';
+import { MOON_ORBIT, moonAzimuth } from '../src/film/orbit.js';
 import { CHAPTERS, CUES, DURATION, filmShot } from '../src/film/timeline.js';
 
 const FPS = 30;
@@ -58,4 +62,38 @@ test('the camera never enters the plasma', () => {
     const height = Math.abs(Math.cos(shot.theta)) / shot.diskHeight;
     assert.ok(!radial || height > 3, `frame ${i}: r = ${shot.r}, ${height} scale heights`);
   }
+});
+
+/** Camera position relative to the moon in its own axes: outward, along the orbit, north. */
+const besideMoon = (shot) => {
+  const turn = shot.phi - moonAzimuth(shot.spin, shot.time);
+  const across = shot.r * Math.sin(shot.theta);
+  return [across * Math.cos(turn) - MOON_ORBIT.radius, across * Math.sin(turn), shot.r * Math.cos(shot.theta)];
+};
+
+before(() => runInThisContext(readFileSync(new URL('../vendor/three.min.js', import.meta.url), 'utf8')));
+
+test('the camera skims the moon without entering it, and the moon covers the lens just before its cue', () => {
+  const points = buildMoon().getAttribute('position').array;
+  const clearance = (p, size) => {
+    const d = Math.hypot(...p);
+    let reach = 0;
+    for (let i = 0; i < points.length; i += 3) {
+      const l = Math.hypot(points[i], points[i + 1], points[i + 2]);
+      const along = (points[i] * p[0] + points[i + 1] * p[1] + points[i + 2] * p[2]) / (l * d);
+      if (along > 0.98) reach = Math.max(reach, l * size);
+    }
+    return d - reach;
+  };
+  const passing = frames.map((shot, i) => ({ shot, t: i / FPS, p: besideMoon(shot) })).filter(({ shot, p }) => shot.moon && Math.hypot(...p) < 1.6);
+  assert.ok(passing.length > 10);
+  for (const { shot, t, p } of passing) assert.ok(clearance(p, shot.moonSize) > 0.03, `the lens is ${clearance(p, shot.moonSize).toFixed(3)} M from the ice at ${t.toFixed(2)} s`);
+  const covers = passing.filter(({ shot, p }) => {
+    const d = Math.hypot(...p);
+    const corner = Math.atan(Math.tan((shot.fov * Math.PI) / 360) * Math.hypot(1, 1920 / 804));
+    return Math.asin(Math.min(1, (0.97 * shot.moonSize) / d)) - Math.acos(p[0] / d) > corner;
+  });
+  assert.ok(covers.length >= 2 && covers.length <= 8, `${covers.length} frames are fully covered`);
+  const last = covers.at(-1).t;
+  assert.ok(CUES.moonClosest - last > 0 && CUES.moonClosest - last < 0.2, `uncovered at ${last}`);
 });

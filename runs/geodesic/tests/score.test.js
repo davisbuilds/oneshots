@@ -49,7 +49,7 @@ test('the score lands on the cues of the picture', async () => {
 
 test('the pulse of a distant clock crowds together as 1 / lapse at the camera', () => {
   const pulses = receivedPulses(CUES.ringSkim + 2, CUES.black, 2.6);
-  for (const t of [64, 68, 71]) {
+  for (const t of [57, 61, 65]) {
     const k = pulses.findIndex((p) => p > t);
     const gap = pulses[k + 1] - pulses[k];
     const expected = 2.6 * cameraLapse((pulses[k] + pulses[k + 1]) / 2);

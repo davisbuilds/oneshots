@@ -127,6 +127,7 @@ export class Engine {
       geodesic: this.pass(GEODESIC, {
         uResolution: new THREE.Vector2(),
         uJitter: new THREE.Vector2(),
+        uScatter: false,
         uStratum: 0,
         uDither: this.ditherTile(),
         uTanHalfFov: 0.4,
@@ -404,12 +405,21 @@ export class Engine {
     this.passes.geodesic.uniforms.uFlux.value = this.flux;
   }
 
+  fillMipmaps(texture) {
+    const { gl } = this;
+    this.renderer.setRenderTarget(null);
+    this.renderer.state.bindTexture(gl.TEXTURE_3D, this.renderer.properties.get(texture).__webglTexture);
+    gl.generateMipmap(gl.TEXTURE_3D);
+    this.renderer.state.unbindTexture();
+  }
+
   /** Evaluates the plasma volume for one instant. Rays reach other instants by rotating the lookup with Ω(r). */
   renderPlasma(shot, [width, height]) {
     if (!this.plasma || this.plasma.width !== width || this.plasma.height !== height) {
       this.plasma?.dispose();
       this.plasma = new THREE.WebGL3DRenderTarget(width, height, PLASMA_LAYERS, HALF);
       this.plasma.texture.wrapS = THREE.RepeatWrapping;
+      this.plasma.texture.minFilter = THREE.LinearMipmapLinearFilter;
     }
     const { uniforms } = this.passes.plasma;
     const inner = iscoRadius(shot.spin);
@@ -421,6 +431,7 @@ export class Engine {
       uniforms.uLayer.value = 6 * ((i + 0.5) / PLASMA_LAYERS) - 3;
       this.draw(this.passes.plasma, this.plasma, i);
     }
+    this.fillMipmaps(this.plasma.texture);
     const u = this.passes.geodesic.uniforms;
     u.uPlasma.value = this.plasma.texture;
     u.uPlasmaTime.value = shot.time;
@@ -472,12 +483,13 @@ export class Engine {
     return camera;
   }
 
-  renderSample(shot, quality, { jitter = [0, 0], stratum = 0, target = this.targets.sample, debug = 0, ring = false, keep = false, layer = null } = {}) {
+  renderSample(shot, quality, { jitter = [0, 0], stratum = 0, target = this.targets.sample, debug = 0, ring = false, keep = false, layer = null, scatter = false } = {}) {
     const u = this.passes.geodesic.uniforms;
     const camera = this.applyShot(shot, quality);
     this.lastCamera = camera;
     u.uResolution.value.set(this.targets.w, this.targets.h);
     u.uJitter.value.set(jitter[0], jitter[1]);
+    u.uScatter.value = scatter;
     u.uStratum.value = stratum;
     u.uDebug.value = debug;
     const fore = layer ?? (!debug && this.foreground?.render(shot, camera, jitter) ? this.foreground.layer() : null);
@@ -572,7 +584,7 @@ export class Engine {
       this.ring.material.blendAlpha = i === 0 ? n / (n + extra) : 1;
       this.passes.geodesic.uniforms.uWeight.value = 1 / (n + extra);
       const jitter = [halton(n + i + 1, 2) - 0.5, halton(n + i + 1, 3) - 0.5];
-      this.renderSample(shot, quality, { jitter, stratum: ((i + 0.5) / extra + frame * 0.61803398875) % 1, target, ring: true, layer });
+      this.renderSample(shot, quality, { jitter, stratum: ((i + 0.5) / extra + frame * 0.61803398875) % 1, target, ring: true, layer, scatter: true });
       this.passes.geodesic.uniforms.uWeight.value = 1;
     }
   }
@@ -628,18 +640,18 @@ export class Engine {
     this.setFlow(shotAt(0), shotAt(1), n);
     const { copy } = this.passes;
     this.targets.sum.scissorTest = false;
-    const moments = shot.moon > 0 ? (quality.moments ?? 1) : 1;
-    if (moments > 1) this.foreground.open();
+    const moments = shot.moon > 0 ? (quality.moments ?? 1) : 0;
+    if (moments) this.foreground.open();
     for (let i = 0; i < n; i++) {
       shot = shotAt((i + 0.5) / n);
       const jitter = [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5];
-      const layer = moments > 1 ? this.foreground.renderMoments(this.moments(shotAt, quality, i, n, moments), 1 / n) : null;
-      camera = this.renderSample(shot, quality, { jitter, layer, stratum: ((i + 0.5) / n + frame * 0.61803398875) % 1 });
+      const layer = moments ? this.foreground.renderMoments(this.moments(shotAt, quality, i, n, moments), 1 / n) : null;
+      camera = this.renderSample(shot, quality, { jitter, layer, scatter: true, stratum: ((i + 0.5) / n + frame * 0.61803398875) % 1 });
       copy.uniforms.uSource.value = this.targets.sample.texture;
       copy.uniforms.uWeight.value = 1 / n;
       this.draw(copy, this.targets.sum);
     }
-    if (quality.ring) this.refineRing(shotAt, quality, n, quality.ring, this.targets.sum, frame, moments > 1 ? this.foreground.layer(this.foreground.means[1]) : null);
+    if (quality.ring) this.refineRing(shotAt, quality, n, quality.ring, this.targets.sum, frame, moments ? this.foreground.layer(this.foreground.means[1]) : null);
     shot = shotAt(0.5);
     this.finish(shot, this.targets.sum, frame);
     return { shot, camera };
@@ -658,7 +670,7 @@ export class Engine {
     uWeight.value = 1 / (k + 1);
     const plain = this.passes.geodesic;
     if (k > 0) this.passes.geodesic = this.ring;
-    const camera = this.renderSample(shot, quality, { jitter, stratum: (k * 0.61803398875) % 1, target: sum, keep: k > 0 });
+    const camera = this.renderSample(shot, quality, { jitter, stratum: (k * 0.61803398875) % 1, target: sum, keep: k > 0, scatter: k > 0 });
     this.passes.geodesic = plain;
     uWeight.value = 1;
     this.finish(shot, sum, frame);

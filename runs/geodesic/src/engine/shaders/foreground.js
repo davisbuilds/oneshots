@@ -188,7 +188,7 @@ float vapour(vec3 p) {
   vec3 room = min(p - uBoxLow, uBoxHigh - p);
   float feather = smoothstep(0.0, 1.0, room.x) * smoothstep(0.0, 1.2, room.y) * smoothstep(0.0, 0.8, room.z);
   float r = length(p);
-  float coma = 0.35 * exp(-max(r - 1.0, 0.0) * 2.6) * smoothstep(2.8, 1.8, r) * (0.4 + 1.6 * fine.r);
+  float coma = 0.12 * exp(-max(r - 1.0, 0.0) * 2.6) * smoothstep(2.8, 1.8, r) * (0.4 + 1.6 * fine.r);
   return (stream + coma) * feather;
 }
 

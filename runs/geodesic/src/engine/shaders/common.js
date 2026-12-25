@@ -88,17 +88,19 @@ float numeralD(vec2 q, int k) {
   if (k == 8) return min(abs(length(q - vec2(0.0, 0.265)) - 0.235), abs(length(q - vec2(0.0, -0.235)) - 0.265));
   if (k == 9) return min(abs(length(q - vec2(0.0, 0.21)) - 0.29), segD(q, vec2(0.255, 0.07), vec2(-0.10, -0.5)));
   if (k == 10) return length(q - vec2(0.0, -0.47));
-  if (k == 11) return min(abs(length(q - vec2(-0.02, -0.21)) - 0.29), segD(q, vec2(0.28, 0.08), vec2(0.28, -0.5)));
-  vec2 s = q - vec2(0.0, 0.36);
-  return min(segD(s, vec2(0.0, -0.14), vec2(0.0, 0.14)), min(segD(s, vec2(-0.121, -0.07), vec2(0.121, 0.07)), segD(s, vec2(-0.121, 0.07), vec2(0.121, -0.07))));
+  if (k == 11) return min(arcD(q * vec2(0.9, 1.0), vec2(0.0, 0.25), 0.25, 2.53, 2.182), arcD(q * vec2(0.9, 1.0), vec2(0.0, -0.25), 0.25, -0.611, 2.182));
+  if (k == 12) return min(segD(q, vec2(-0.26, -0.5), vec2(-0.26, 0.5)), min(arcD(q, vec2(0.0, 0.23), 0.27, 0.0, 1.5707963), min(segD(q, vec2(-0.26, 0.5), vec2(0.0, 0.5)), segD(q, vec2(-0.26, -0.04), vec2(0.0, -0.04)))));
+  if (k == 13) return segD(q, vec2(0.0, -0.5), vec2(0.0, 0.5));
+  return min(segD(q, vec2(-0.32, -0.5), vec2(-0.32, 0.5)), min(segD(q, vec2(-0.32, 0.5), vec2(0.32, -0.5)), segD(q, vec2(0.32, -0.5), vec2(0.32, 0.5))));
 }
-/** Distance to the text a* 0.000 centred on the origin, with cap height 1. */
+/** Distance to the text SPIN 0.000 centred on the origin, with cap height 1. */
 float readoutD(vec2 p, int thousandths) {
-  float d = min(numeralD(p - vec2(-2.45, 0.0), 11), numeralD(p - vec2(-1.86, 0.0), 12));
-  d = min(d, numeralD(p - vec2(-0.62, 0.0), thousandths / 1000));
-  d = min(d, numeralD(p - vec2(-0.05, 0.0), 10));
-  d = min(d, numeralD(p - vec2(0.52, 0.0), thousandths / 100 % 10));
-  d = min(d, numeralD(p - vec2(1.42, 0.0), thousandths / 10 % 10));
-  return min(d, numeralD(p - vec2(2.32, 0.0), thousandths % 10));
+  float d = min(numeralD(p - vec2(-4.10, 0.0), 11), numeralD(p - vec2(-3.02, 0.0), 12));
+  d = min(d, min(numeralD(p - vec2(-2.26, 0.0), 13), numeralD(p - vec2(-1.42, 0.0), 14)));
+  d = min(d, numeralD(p - vec2(0.62, 0.0), thousandths / 1000));
+  d = min(d, numeralD(p - vec2(1.20, 0.0), 10));
+  d = min(d, numeralD(p - vec2(1.80, 0.0), thousandths / 100 % 10));
+  d = min(d, numeralD(p - vec2(2.80, 0.0), thousandths / 10 % 10));
+  return min(d, numeralD(p - vec2(3.80, 0.0), thousandths % 10));
 }
 `;

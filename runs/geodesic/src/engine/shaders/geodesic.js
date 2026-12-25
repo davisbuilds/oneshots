@@ -5,6 +5,7 @@ out vec4 outColor;
 
 uniform vec2 uResolution;
 uniform vec2 uJitter;
+uniform bool uScatter;
 uniform float uStratum;
 uniform sampler2D uDither;
 uniform float uTanHalfFov;
@@ -91,11 +92,14 @@ vec3 rotateZ(vec3 p, float angle) {
 
 /**
  * Filament field (x), secondary field (y) and slow wave (z) from the plasma volume, turned by Ω dt to the emission time.
+ * Brightness is exponential in x, so what the filter removes in variance it returns in the mean.
  * The finest layers are read at fineLr, the log radius where this ray meets the bright layer, so a grazing ray does not average them away.
  */
-vec3 plasma(float r, float fineLr, float phi, float zeta, float omega, float lag, float footprint) {
+vec3 plasma(float r, float fineLr, float phi, float zeta, float omega, float lag, float footprint, float layersPerE) {
   vec3 q = vec3((phi - omega * lag) / (2.0 * PI), log(r / uDiskRadii.x) * uDiskLogScale, zeta / 6.0 + 0.5);
-  vec3 field = texture(uPlasma, q).xyz;
+  float blur = max(log2(footprint * layersPerE) - 1.0, 0.0);
+  vec3 field = textureLod(uPlasma, q, blur).xyz;
+  field.x += 0.36 * smoothstep(0.0, 3.0, blur);
   if (uDiskDetail > 0.0 && footprint < 0.035) {
     float fade = uDiskDetail * smoothstep(0.035, 0.008, footprint);
     vec3 p = vec3(q.x * 9.0 + field.y * 0.03, fineLr * 31.0 + field.x * 0.05, zeta * 0.16 + 0.4);
@@ -134,7 +138,8 @@ vec3 starLayer(vec3 d, vec3 dx, vec3 dy, vec2 motion, float cells, float richnes
   float cellPixels = 1.4 / (cells * sqrt(max(xx, yy)));
   int walks = run < 0.7 ? 0 : min(int(run / max(cellPixels, 1.0)) + 1, 5);
   float resolved = smoothstep(1.4, 4.5, cellPixels);
-  vec3 sum = planck(5300.0 * shift) * ((1.0 - resolved) * 0.09 * uPixelAngle * uPixelAngle * cells * cells * min(richness, 1.0) * dust);
+  float crowded = sqrt(sqrt(det)) / 0.005;
+  vec3 sum = planck(5300.0 * shift) * ((1.0 - resolved) * 0.09 / (1.0 + crowded * crowded * crowded) * uPixelAngle * uPixelAngle * cells * cells * min(richness, 1.0) * dust);
   if (resolved <= 0.0) return sum;
   ivec3 last = ivec3(-9);
   for (int k = 0; k <= walks; k++) {
@@ -201,12 +206,13 @@ vec3 sky(vec3 world, vec3 dx, vec3 dy, vec2 screen, float shift, bool clean) {
   float s4 = shift * shift; s4 *= s4;
   vec3 tint = planck(5600.0 * shift) / planck(5600.0);
   vec3 light = galaxy.rgb * tint * uSkyGain;
-  float crisp = smoothstep(0.022, 0.010, spread);
+  float crisp = smoothstep(0.09, 0.05, spread);
   if (clean && crisp > 0.0) {
     vec2 motion = starMotion(world, dx, dy, screen);
     float crowd = smoothstep(0.02, 0.55, dot(galaxy.rgb, vec3(0.3, 0.5, 0.2)));
     float rich = 0.10 + 0.9 * crowd;
-    vec3 stars = starLayer(d, gx, gy, motion, 31.0, 0.05 + 0.10 * crowd, 1, 0.55, shift, galaxy.a) * 3.4;
+    vec3 stars = starLayer(d, gx, gy, motion, 11.0, 0.16, 7, 0.60, shift, galaxy.a) * 6.0;
+    stars += starLayer(d, gx, gy, motion, 31.0, 0.05 + 0.10 * crowd, 1, 0.55, shift, galaxy.a) * 3.4;
     stars += starLayer(d, gx, gy, motion, 83.0, 0.09 + 0.40 * crowd, 2, 0.46, shift, galaxy.a) * 1.1;
     stars += starLayer(d, gx, gy, motion, 171.0, 0.26 + 0.6 * crowd, 3, 0.42, shift, galaxy.a) * 0.42;
     stars += starLayer(d, gx, gy, motion, 263.0, 0.40 + 0.6 * crowd, 4, 0.40, shift, galaxy.a) * 0.24;
@@ -227,8 +233,16 @@ vec3 sky(vec3 world, vec3 dx, vec3 dy, vec2 screen, float shift, bool clean) {
   return light * s4;
 }
 
+/** Sub-pixel offset of this sample. Scattering differs per 2x2 block, which turns moire into fine grain and keeps derivatives valid. */
+vec2 subpixel() {
+  if (!uScatter) return uJitter;
+  ivec2 block = ivec2(gl_FragCoord.xy) >> 1;
+  vec2 turn = vec2(texelFetch(uDither, block & 63, 0).r, texelFetch(uDither, (block + ivec2(37, 17)) & 63, 0).r);
+  return fract(uJitter + 0.5 + turn) - 0.5;
+}
+
 void main() {
-  vec2 pixel = gl_FragCoord.xy + uJitter;
+  vec2 pixel = gl_FragCoord.xy + subpixel();
   vec2 screen = (pixel - 0.5 * uResolution) / (0.5 * uResolution.y) * uTanHalfFov;
   vec3 view = normalize(vec3(screen, 1.0));
   vec4 k = uE0 - (view.x * uRight + view.y * uUp + view.z * uForward);
@@ -280,8 +294,9 @@ void main() {
   bool captured = false;
   vec3 exitDir = vec3(0.0, 0.0, 1.0);
   float steps = 0.0;
-  float swept = 0.0;
   float phase = 0.0;
+  float width = 0.0, spreading = 1.0;
+  float layersPerE = uDiskLogScale * float(textureSize(uPlasma, 0).y);
   vec2 rateStart = dragRates(y, v.w);
 
   for (int i = 0; i < uMaxSteps; i++) {
@@ -320,6 +335,12 @@ void main() {
     vec2 rateEnd = dragRates(yn, vn.w);
     dragStep = (h / 6.0) * (rateStart + 4.0 * dragRates(ym, wm) + rateEnd);
     rateStart = rateEnd;
+    float widthStart = width;
+    float travel = 0.5 * h * (1.0 / (y.w * max(yn.w, 1e-4)) + uSpin * uSpin * y.z * yn.z);
+    float sigmaMid = 1.0 / (ym.w * ym.w) + uSpin * uSpin * ym.z * ym.z;
+    width += travel * spreading;
+    spreading += h * 3.0 * gC * width / (sigmaMid * sqrt(sigmaMid));
+    width += travel * spreading;
 
     if (nearDisk && uDiskGain > 0.0 && through > 0.004) {
       float s0 = 0.0, s1 = 1.0;
@@ -373,8 +394,9 @@ void main() {
           float lean = -mix(v.w, vn.w, s) * thick / (at.w * (abs(fall) + 1e-5));
           float fineLr = log(r) + (1.5 + zeta * sign(fall)) * -clamp(lean, -0.05, 0.05);
           float slant = min(abs(lean) / thick, 40.0);
-          float footprint = uPixelAngle * (far / r + 9.0 * max((swept + h * length(v.xyz) * s) / PI - 0.8, 0.0)) * sqrt(1.0 + slant * slant);
-          vec3 field = plasma(r, fineLr, phi, zeta, omega, lag, footprint);
+          float bundle = mix(widthStart, width, s * yn.w / at.w);
+          float footprint = (uScatter ? 0.6 : 1.0) * uPixelAngle * bundle / r * sqrt(1.0 + slant * slant);
+          vec3 field = plasma(r, fineLr, phi, zeta, omega, lag, footprint, layersPerE);
           float x = field.x * uDiskTurbulence;
 
           float rim = smoothstep(uDiskRadii.y, uDiskRadii.y * 0.45, r - 0.9 * field.z - 0.6 * field.x) * smoothstep(uDiskRadii.y, uDiskRadii.y * 0.86, r);
@@ -405,7 +427,6 @@ void main() {
     }
     drag += dragStep.x;
     delay += dragStep.y;
-    swept += h * length(v.xyz);
 
     if (escaped) {
       exitDir = rotateZ(normalize(yn.xyz), drag + uCamera.w);

@@ -192,6 +192,7 @@ export class Observatory {
     const { temperature, ...p } = PRESETS[name];
     const a = this.free.spin;
     if (!this.ownTemperature) p.diskTemperature = temperature * (1 - 0.55 * a ** 6);
+    p.diskOpacity = (p.r ?? 0) < 20 ? 40 : 16;
     const goal = { ...p, r: p.r ?? Math.max(3.05, photonOrbitRadius(a, true) * 1.03) };
     this.motion = 'hover';
     this.flow = true;
