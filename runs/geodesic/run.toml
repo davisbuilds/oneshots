@@ -12,7 +12,7 @@ curator_note = ""
 
 [agent]
 model = "Claude Opus 5.6"
-model_id = "unrecorded"
+model_id = "claude-opus-5-6"
 harness = "Claude Code (cloud session)"
 reasoning = "xhigh"
 
