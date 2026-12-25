@@ -48,9 +48,11 @@ uniform sampler2D uForeColor;
 uniform sampler2D uForeDepth;
 uniform sampler2D uForeGlow;
 uniform float uForeDefaultDepth;
+uniform bool uForeAveraged;
 
 uniform int uDebug;
 uniform float uWeight;
+uniform float uExposure;
 
 const float PI = 3.14159265358979;
 const float STEP_FAR = 0.34;
@@ -87,20 +89,29 @@ vec3 rotateZ(vec3 p, float angle) {
   return vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z);
 }
 
-/** Filament field (x), secondary field (y) and slow wave (z) from the plasma volume, turned by Ω dt to the emission time. */
-vec3 plasma(float r, float phi, float zeta, float omega, float lag, float footprint) {
+/**
+ * Filament field (x), secondary field (y) and slow wave (z) from the plasma volume, turned by Ω dt to the emission time.
+ * The finest layers are read at fineLr, the log radius where this ray meets the bright layer, so a grazing ray does not average them away.
+ */
+vec3 plasma(float r, float fineLr, float phi, float zeta, float omega, float lag, float footprint) {
   vec3 q = vec3((phi - omega * lag) / (2.0 * PI), log(r / uDiskRadii.x) * uDiskLogScale, zeta / 6.0 + 0.5);
   vec3 field = texture(uPlasma, q).xyz;
   if (uDiskDetail > 0.0 && footprint < 0.035) {
     float fade = uDiskDetail * smoothstep(0.035, 0.008, footprint);
-    vec3 p = vec3(q.x * 24.0 + field.y * 0.02, log(r) * 31.0 + field.x * 0.05, zeta * 0.16 + 0.4);
-    vec4 grain = textureLod(uNoise, p + vec3(2.4 * log(r) * 3.8, 0.0, 0.0), max(log2(footprint * 2200.0), 0.0));
-    field.x += fade * (grain.g - 0.586) * 4.2;
+    vec3 p = vec3(q.x * 9.0 + field.y * 0.03, fineLr * 31.0 + field.x * 0.05, zeta * 0.16 + 0.4);
+    vec4 grain = textureLod(uNoise, p + vec3(2.4 * fineLr * 1.4, 0.0, 0.0), max(log2(footprint * 2200.0), 0.0));
+    field.x += fade * ((grain.a - 0.5) * 5.2 + (grain.g - 0.586) * 0.9);
     if (footprint < 0.012) {
       float close = uDiskDetail * smoothstep(0.012, 0.003, footprint);
-      vec4 thread = textureLod(uNoise, vec3(q.x * 61.0 + grain.r * 0.09, log(r) * 118.0 + grain.a * 0.12, zeta * 0.33 + 0.1), max(log2(footprint * 8000.0), 0.0));
-      field.x += close * (thread.g - 0.586) * 3.4;
+      vec4 thread = textureLod(uNoise, vec3(q.x * 21.0 + grain.r * 0.09, fineLr * 118.0 + grain.a * 0.12, zeta * 0.33 + 0.1), max(log2(footprint * 8000.0), 0.0));
+      field.x += close * ((thread.a - 0.5) * 4.4 + (thread.g - 0.586) * 0.7);
       field.y += close * (thread.r - 0.5) * 3.0;
+      if (footprint < 0.0025) {
+        float closest = uDiskDetail * smoothstep(0.0025, 0.0006, footprint);
+        vec4 hair = textureLod(uNoise, vec3(q.x * 47.0 + thread.r * 0.10, fineLr * 390.0 + thread.a * 0.16, zeta * 0.5 + 0.7), max(log2(footprint * 26000.0), 0.0));
+        field.x += closest * (hair.a - 0.5) * 3.6;
+        field.y += closest * (hair.r - 0.5) * 2.4;
+      }
     }
   }
   return field;
@@ -122,7 +133,9 @@ vec3 starLayer(vec3 d, vec3 dx, vec3 dy, vec2 motion, float cells, float richnes
   vec2 along = run > 1e-3 ? motion / run : vec2(1.0, 0.0);
   float cellPixels = 1.4 / (cells * sqrt(max(xx, yy)));
   int walks = run < 0.7 ? 0 : min(int(run / max(cellPixels, 1.0)) + 1, 5);
-  vec3 sum = vec3(0.0);
+  float resolved = smoothstep(1.4, 4.5, cellPixels);
+  vec3 sum = planck(5300.0 * shift) * ((1.0 - resolved) * 0.09 * uPixelAngle * uPixelAngle * cells * cells * min(richness, 1.0) * dust);
+  if (resolved <= 0.0) return sum;
   ivec3 last = ivec3(-9);
   for (int k = 0; k <= walks; k++) {
     float at01 = walks == 0 ? 0.0 : float(k) / float(walks) - 0.5;
@@ -158,7 +171,7 @@ vec3 starLayer(vec3 d, vec3 dx, vec3 dy, vec2 motion, float cells, float richnes
     float kelvin = 5300.0 * exp(0.95 * (h2.x - 0.5) * abs(h2.x - 0.5) * 4.0 * (h2.x > 0.5 ? 1.25 : 0.75));
     float extinction = pow(dust, 0.15 + 2.4 * h2.y);
     vec3 tint = mix(vec3(1.0), planck(kelvin * shift), 0.8);
-    sum += tint * (flux * psf / sigma2 * magnify * window * extinction);
+    sum += tint * (flux * psf / sigma2 * magnify * window * extinction * resolved);
   }
   return sum;
 }
@@ -188,7 +201,8 @@ vec3 sky(vec3 world, vec3 dx, vec3 dy, vec2 screen, float shift, bool clean) {
   float s4 = shift * shift; s4 *= s4;
   vec3 tint = planck(5600.0 * shift) / planck(5600.0);
   vec3 light = galaxy.rgb * tint * uSkyGain;
-  if (clean && spread < 0.02) {
+  float crisp = smoothstep(0.022, 0.010, spread);
+  if (clean && crisp > 0.0) {
     vec2 motion = starMotion(world, dx, dy, screen);
     float crowd = smoothstep(0.02, 0.55, dot(galaxy.rgb, vec3(0.3, 0.5, 0.2)));
     float rich = 0.10 + 0.9 * crowd;
@@ -196,7 +210,7 @@ vec3 sky(vec3 world, vec3 dx, vec3 dy, vec2 screen, float shift, bool clean) {
     stars += starLayer(d, gx, gy, motion, 83.0, 0.09 + 0.40 * crowd, 2, 0.46, shift, galaxy.a) * 1.1;
     stars += starLayer(d, gx, gy, motion, 171.0, 0.26 + 0.6 * crowd, 3, 0.42, shift, galaxy.a) * 0.42;
     stars += starLayer(d, gx, gy, motion, 263.0, 0.40 + 0.6 * crowd, 4, 0.40, shift, galaxy.a) * 0.24;
-    light += stars * uStarGain;
+    light += stars * uStarGain * crisp;
   }
   if (uTitle.x > 0.0) {
     vec3 t = uTitleFrame * world;
@@ -252,8 +266,9 @@ void main() {
   if (uHasForeground) {
     ivec2 at = ivec2(gl_FragCoord.xy);
     fore = texelFetch(uForeColor, at, 0);
-    fore.rgb += texelFetch(uForeGlow, at, 0).rgb;
     foreDepth = texelFetch(uForeDepth, at, 0).r;
+    if (uForeAveraged) foreDepth /= max(fore.a, 1e-4);
+    else fore.rgb += texelFetch(uForeGlow, at, 0).rgb;
     if (foreDepth <= 0.0) foreDepth = uForeDefaultDepth;
     forePending = fore.a > 0.0 || dot(fore.rgb, vec3(1.0)) > 0.0;
   }
@@ -265,7 +280,7 @@ void main() {
   bool captured = false;
   vec3 exitDir = vec3(0.0, 0.0, 1.0);
   float steps = 0.0;
-  float turns = 0.0;
+  float swept = 0.0;
   float phase = 0.0;
   vec2 rateStart = dragRates(y, v.w);
 
@@ -294,8 +309,12 @@ void main() {
     steps += 1.0;
 
     vec2 dragStep = vec2(0.0);
-    bool nearDisk = (min(abs(y.z), abs(yn.z)) < muMax || y.z * yn.z < 0.0)
-      && max(y.w, yn.w) > uDisk.x && min(y.w, yn.w) < uDisk.y;
+    float dm = yn.z - y.z, du = yn.w - y.w;
+    float muReach = muMax + 0.16 * (abs(h * v.z - dm) + abs(h * vn.z - dm));
+    float uSlack = 0.16 * (abs(h * v.w - du) + abs(h * vn.w - du));
+    vec2 uReach = uDisk + vec2(-uSlack, uSlack);
+    bool nearDisk = (min(abs(y.z), abs(yn.z)) < muReach || y.z * yn.z < 0.0)
+      && max(y.w, yn.w) > uReach.x && min(y.w, yn.w) < uReach.y;
     vec4 ym = y + h * (0.5 * v + (h / 96.0) * (7.0 * k1 + 6.0 * k2 - k3));
     float wm = v.w + (h / 24.0) * (5.0 * k1.w + 8.0 * k2.w - k3.w);
     vec2 rateEnd = dragRates(yn, vn.w);
@@ -303,26 +322,24 @@ void main() {
     rateStart = rateEnd;
 
     if (nearDisk && uDiskGain > 0.0 && through > 0.004) {
-      float dm = yn.z - y.z;
       float s0 = 0.0, s1 = 1.0;
       if (abs(dm) > 1e-5) {
-        float p = (-muMax - y.z) / dm, q = (muMax - y.z) / dm;
+        float p = (-muReach - y.z) / dm, q = (muReach - y.z) / dm;
         s0 = clamp(min(p, q), 0.0, 1.0);
         s1 = clamp(max(p, q), 0.0, 1.0);
       }
-      float du = yn.w - y.w;
       if (abs(du) > 1e-6) {
-        float p = (uDisk.x - y.w) / du, q = (uDisk.y - y.w) / du;
+        float p = (uReach.x - y.w) / du, q = (uReach.y - y.w) / du;
         s0 = max(s0, clamp(min(p, q), 0.0, 1.0));
         s1 = min(s1, clamp(max(p, q), 0.0, 1.0));
       }
       if (s1 > s0) {
         vec4 hv0 = h * v, hv1 = h * vn;
         float span = s1 - s0;
-        float reach = span * (abs(dm) / uDiskHeight + (h * length(v.xyz) + abs(du) / max(y.w, yn.w)) * 22.0) * uDiskSampling;
+        float reach = min(span * (abs(dm) / uDiskHeight + (h * length(v.xyz) + abs(du) / max(y.w, yn.w)) * 22.0) * uDiskSampling, 95.0);
         float ds = span / max(reach, 1e-4);
         float first = ceil(phase - dither);
-        int count = min(int(floor(phase + reach - dither) - first) + 1, 40);
+        int count = min(int(floor(phase + reach - dither) - first) + 1, 96);
         for (int j = 0; j < count; j++) {
           float s = s0 + (first + float(j) + dither - phase) * ds;
           float s2 = s * s, s3 = s2 * s;
@@ -352,26 +369,31 @@ void main() {
 
           float phi = atan(at.y, at.x) + uCamera.w + drag + dragStep.x * s;
           float lag = uTime - uPlasmaTime - (delay + dragStep.y * s - r0);
-          vec3 field = plasma(r, phi, zeta, omega, lag, uPixelAngle * (far + 9.0 * turns * r) / r);
+          float fall = mix(v.z, vn.z, s);
+          float lean = -mix(v.w, vn.w, s) * thick / (at.w * (abs(fall) + 1e-5));
+          float fineLr = log(r) + (1.5 + zeta * sign(fall)) * -clamp(lean, -0.05, 0.05);
+          float slant = min(abs(lean) / thick, 40.0);
+          float footprint = uPixelAngle * (far / r + 9.0 * max((swept + h * length(v.xyz) * s) / PI - 0.8, 0.0)) * sqrt(1.0 + slant * slant);
+          vec3 field = plasma(r, fineLr, phi, zeta, omega, lag, footprint);
           float x = field.x * uDiskTurbulence;
 
           float rim = smoothstep(uDiskRadii.y, uDiskRadii.y * 0.45, r - 0.9 * field.z - 0.6 * field.x) * smoothstep(uDiskRadii.y, uDiskRadii.y * 0.86, r);
           float flare = 0.0;
           if (uFront.x > 0.0) {
             float front = uFront.x * (1.0 + 0.16 * cos(phi - 0.4 * uFront.x) + 0.035 * field.z);
-            rim *= smoothstep(front, front * 1.05, r);
-            flare = uFront.y * exp(-max(r / front - 1.0, 0.0) * 9.0);
+            rim *= smoothstep(front * 1.12, front * 0.82, r);
+            flare = uFront.y * exp(-abs(r / front - 0.95) * 9.0);
           }
-          float column = exp(-0.5 * zeta * zeta) + 0.05 * exp(-abs(zeta));
+          float column = (exp(-0.5 * zeta * zeta) + 0.05 * exp(-abs(zeta))) * smoothstep(3.0, 1.7, abs(zeta));
           float sigma = r * r + a * a * mu * mu;
           float path = emitted * sigma * h * ds;
           float kappa = uDiskOpacity * rim * column * exp(clamp(1.5 * x + 0.25 * field.z, -1.7, 2.5)) / (thick * r * 2.6);
           float alpha = 1.0 - exp(-kappa * path);
 
           vec2 state = texture(uFlux, vec2(inner, 0.5)).rg;
-          float churn = exp(2.3 * tanh(0.62 * x) + 0.42 * uDiskTurbulence * field.y) * (0.12 + 0.88 * rim) * (1.0 + flare);
+          float churn = exp(1.5 * x / (1.0 + 0.10 * abs(x)) - 0.4 + 0.42 * uDiskTurbulence * field.y) * (0.12 + 0.88 * rim) * (1.0 + flare);
           float t4 = state.r * churn;
-          float temperature = uDiskT * state.g * pow(churn, 0.4);
+          float temperature = uDiskT * state.g * pow(churn, 0.66);
           float g2 = g * g;
           vec3 source = planck(temperature * g) * (t4 * g2 * g2 * uDiskGain);
           light += through * alpha * source;
@@ -383,7 +405,7 @@ void main() {
     }
     drag += dragStep.x;
     delay += dragStep.y;
-    if (y.z * yn.z < 0.0) turns += 1.0;
+    swept += h * length(v.xyz);
 
     if (escaped) {
       exitDir = rotateZ(normalize(yn.xyz), drag + uCamera.w);
@@ -424,5 +446,5 @@ void main() {
   }
   light = clamp(light, 0.0, 6.0e4);
   float peak = max(light.r, max(light.g, light.b));
-  outColor = vec4(light / (1.0 + 0.25 * peak), 1.0) * uWeight;
+  outColor = vec4(light, 1.0) * (uWeight / (1.0 + uExposure * peak));
 }`;

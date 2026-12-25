@@ -7,6 +7,7 @@ import { buildDebris, buildMoon, buildTail, TAIL_BOX } from './moon.js';
 import {
   DEBRIS_FRAGMENT,
   DEBRIS_VERTEX,
+  GATHER_FRAGMENT,
   MOON_FRAGMENT,
   MOON_VERTEX,
   TAIL_FRAGMENT,
@@ -77,6 +78,7 @@ export class Foreground {
       uBoxLow: value(new THREE.Vector3(...TAIL_BOX.low)),
       uBoxHigh: value(new THREE.Vector3(...TAIL_BOX.high)),
     };
+    this.gather = engine.pass(GATHER_FRAGMENT, { uColor: null, uDistance: null, uGlow: null, uWeight: 1 }, true);
     this.extras = [];
     this.built = false;
   }
@@ -127,6 +129,7 @@ export class Foreground {
   setSize(w, h) {
     this.solid?.dispose();
     this.glowTarget?.dispose();
+    this.means?.forEach((mean) => mean.dispose());
     const common = {
       type: THREE.HalfFloatType,
       format: THREE.RGBAFormat,
@@ -134,13 +137,15 @@ export class Foreground {
       magFilter: THREE.NearestFilter,
       colorSpace: THREE.LinearSRGBColorSpace,
     };
-    this.solid = new THREE.WebGLRenderTarget(w, h, { ...common, count: 2, depthBuffer: true });
-    this.solid.textures[1].format = THREE.RedFormat;
+    const layers = (options) => {
+      const target = new THREE.WebGLRenderTarget(w, h, { ...common, ...options, count: 2 });
+      target.textures[1].format = THREE.RedFormat;
+      return target;
+    };
+    this.solid = layers({ depthBuffer: true });
+    this.means = [0, 1].map(() => layers({ depthBuffer: false }));
     this.glowTarget = new THREE.WebGLRenderTarget(w, h, { ...common, depthBuffer: false });
-    this.color = this.solid.textures[0];
-    this.distance = this.solid.textures[1];
-    this.glow = this.glowTarget.texture;
-    this.shared.uSolid.value = this.distance;
+    this.shared.uSolid.value = this.solid.textures[1];
     this.shared.uResolution.value.set(w, h);
     this.w = w;
     this.h = h;
@@ -207,15 +212,51 @@ export class Foreground {
     const set = (i, d, temperature, power) => {
       uSun.value[i].fromArray(normalize(d));
       const p = power * shot.diskGain * shot.moonLight;
-      uSunColor.value[i].fromArray(tint(temperature).map((v) => v * p));
+      uSunColor.value[i].fromArray(tint(temperature).map((v) => (0.35 + 0.65 * v) * p));
     };
-    set(0, [-1, 0, 0.16], t * 1.25, 1.5);
-    set(1, [-0.86, -0.5, 0.10], t * 1.75, 1.1);
-    set(2, [-0.86, 0.5, 0.05], t * 0.82, 0.6);
+    set(0, [-1, 0, 0.16], t * 1.7, 1.5);
+    set(1, [-0.86, -0.5, 0.10], t * 2.3, 1.1);
+    set(2, [-0.86, 0.5, 0.05], t * 1.1, 0.6);
     uGain.value = Math.min(g ** 4, 4);
-    uAmbient.value = 2.0 * shot.skyGain;
+    uAmbient.value = 5.0 * shot.skyGain;
     uTumble.value = shot.time * 0.05;
     uDrift.value = shot.time * 0.06;
+  }
+
+  /** What the geodesic pass reads: the latest moment by itself, or one of the running means. */
+  layer(mean) {
+    const [color, distance] = (mean ?? this.solid).textures;
+    return { color, distance, glow: this.glowTarget.texture, averaged: Boolean(mean), defaultDistance: this.defaultDistance };
+  }
+
+  /** Empties the running mean over the whole frame. */
+  open() {
+    this.clear(this.means[1]);
+  }
+
+  clear(target) {
+    this.renderer.setRenderTarget(target);
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.clear(true, false, false);
+  }
+
+  /** Averages several moments of the shutter, so that near rocks blur smoothly without more light samples. */
+  renderMoments(moments, share) {
+    const [now, frame] = this.means;
+    const { uniforms } = this.gather;
+    this.clear(now);
+    for (const { shot, camera, jitter } of moments) {
+      if (!this.render(shot, camera, jitter)) return null;
+      const { color, distance, glow } = this.layer();
+      uniforms.uColor.value = color;
+      uniforms.uDistance.value = distance;
+      uniforms.uGlow.value = glow;
+      [[now, 1], [frame, share]].forEach(([target, weight]) => {
+        uniforms.uWeight.value = weight / moments.length;
+        this.engine.draw(this.gather, target);
+      });
+    }
+    return this.layer(now);
   }
 
   render(shot, camera, jitter) {

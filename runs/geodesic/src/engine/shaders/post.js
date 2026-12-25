@@ -1,15 +1,14 @@
 import { HASH, HEADER, LETTERS, NUMERALS } from './common.js';
 
-/** Geodesic and accumulation targets hold c / (1 + peak/4) so that averaging samples stays clean at very bright edges. */
+/** Geodesic and accumulation targets hold (c w, w) with w = 1 / (1 + displayed peak), so very bright edges average cleanly. */
 export const RESOLVE = /* glsl */ `${HEADER}
 in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uSource;
 uniform float uExposure;
 void main() {
-  vec3 c = texture(uSource, vUv).rgb;
-  float peak = max(c.r, max(c.g, c.b));
-  outColor = vec4(c / max(1.0 - 0.25 * peak, 2e-4) * uExposure, 1.0);
+  vec4 c = texture(uSource, vUv);
+  outColor = vec4(c.rgb / max(c.a, 1e-7) * uExposure, 1.0);
 }`;
 
 export const COPY = /* glsl */ `${HEADER}
@@ -109,7 +108,7 @@ vec3 aces(vec3 v) {
 vec3 filmic(vec3 c) {
   float peak = max(max(c.r, max(c.g, c.b)), 1e-5);
   vec3 kept = c / peak * aces(vec3(peak));
-  return mix(aces(c), kept, uHueKeep * smoothstep(9.0, 0.4, peak));
+  return mix(aces(c), kept, uHueKeep * smoothstep(5.0, 0.3, peak));
 }
 vec3 encode(vec3 c) {
   return mix(12.92 * c, 1.055 * pow(max(c, 1e-7), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));

@@ -186,3 +186,62 @@ big because it is there for scale, and the README says so.
 One chord now lasts exactly half the time from ignition to the moon, which puts
 ignition, moon and skim on downbeats. The near-black beat at 63 s drops to
 -30 dB with only the received clock pulses left.
+
+## 05:44 Full-size stills
+
+At 960 pixels the cut looked finished. At 1920 it did not: the glow kept a fixed
+radius in pixels, so it halved on screen, and the finest gas layers shimmered
+like sand because they always read the sharpest noise level. Both now follow the
+size of the picture.
+
+## 05:48 Critique round 2
+
+Two new reviewers, again with frames only: an editor and cinematographer (7/10)
+and a visual-effects supervisor at full size (6.5/10).
+
+| Finding | What changed |
+|---|---|
+| Both: the gas looks like polished agate, cream and brown of similar weight ([10](snapshots/10-agate-gas.webp)) | The brightness curve saturated, so highlights became slabs. Now unsaturated, with colour tied more tightly to brightness and the exact radial flux instead of a compressed one ([11](snapshots/11-ember-gas.webp)) |
+| The skim and the photon-ring pass are the same shot twice, 17 s of 75 | New Act II: the moon crosses the lens and wipes the picture to black, then a low run straight at the hole, which grows threefold ([12](snapshots/12-low-skim.webp)) |
+| The end flares when it should close | No flood of white. The last window shrinks to a point, held for half a second, then black |
+| Near-black at 63 s is a false ending | The turn outward is one continuous movement and a lit edge stays in frame |
+| Camera and spin move together, so nobody can tell them apart | Camera locked over the pole while the spin rises; it descends afterwards |
+| The photon ring is never seen close | Long lens on the flattened edge, exposed for the edge |
+| Moon like a pebble, then "a game asset"; fly-by strobes | One flank torn off an old cratered globe, lit by the disk behind and the galaxy in front. Rocks get up to 40 moments across the shutter |
+| Stars switch off inside the window at 69 s | A hard cut-off in my star code, now a fade |
+| Ruled edge along the disk, sandpaper grain | Density reaches zero before the volume ends; 2.5 times the gas samples |
+| Opening rushed, title cropped | Ring already in frame at the first second and held until 4.4 s; hole sits lower under the title; ignition waits for the lettering |
+| Ten seconds of black and card | Eight, and the film is 82 s |
+
+## 06:10 Grey outlines
+
+At 56 and 60 s, thin grey contour lines ran between brown and white gas. Not
+noise: samples were tone-compressed, averaged, and expanded again using the peak
+of the average, which is wrong wherever samples differ in colour. The buffers now
+store the weight in alpha and the result is a true weighted mean.
+
+## 06:18 Critique round 3
+
+Two more reviewers who had seen nothing before: a festival-jury editor (7/10) and
+a visual-effects supervisor (6.5/10). Independently they named the same defects
+([13](snapshots/13-round-3-defects-crops.webp)), so I treated those as bugs and
+looked for causes before touching anything artistic.
+
+| Finding | Cause and fix |
+|---|---|
+| Knife-straight seam in the near rim of the disk | Fine detail was dropped once a ray had crossed the midplane, counted per integration step, so the step boundary showed. Now it depends on the angle swept around the hole, which is continuous |
+| Vapour ends on flat planes and greys the shadow | Density was not zero at its box. Bigger box, feathered walls, thin close to the lens |
+| A ruled line in the star field at 64 s | Star brightness changed where camera motion passed 0.7 pixels and the code took another path. Star cells too small to resolve now melt into their mean glow, which also cured the salt look |
+| Fishnet and leopard spots in the gas | Ridged noise forms closed cells. Replaced by smooth noise stretched 20 to 30 times along the flow |
+| Near gas is an out-of-focus cloud with sandy speckle | A grazing ray averaged the detail over a long path. The finest layers are now read where the ray meets the bright layer and filtered by its slant; three times the samples along the ray, which cost almost nothing |
+| Dotted inner ring | 32 extra samples per pixel in its ribbon instead of 12 |
+| "Polished wood": brown against white | Colour now follows brightness more steeply on a cooler base: crimson, orange, gold, white |
+| Ignition rushed, in shards | A thread of light at the inner edge, spreading outward for 2.4 s |
+| The wipe opens on the same shot; the run does not run | The camera leaves the moon already racing over the rim, lower and with a wider lens |
+| The spin payoff is thrown away | Lock held for a second at 0.998, then two seconds on the whole D-shaped shadow |
+| We never enter the shadow | It now fills the frame at 61 s before the turn |
+| The sky burns out before it vanishes | Disk dims and exposure rides the blue shift, so stars and galaxy hold until 71 s |
+| Readout off centre, dust too bright, tail like a torch | Moved, down a stop, warmer and torn into strands |
+
+The score had lost its accent on the moon when the cut was re-timed; a test said
+so. The mix now sinks as the moon covers the lens and opens with it.

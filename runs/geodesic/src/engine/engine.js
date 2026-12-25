@@ -51,7 +51,7 @@ export function orientation({ yaw = 0, pitch = 0, roll = 0 }) {
 /** Radial contrast of the photographed disk: 1 is the exact Page-Thorne flux, lower values compress it. */
 export const FLUX_CONTRAST = 1;
 /** Radial contrast of the disk's temperature: 1 is the exact effective temperature, flux ^ ¼. */
-export const TEMPERATURE_CONTRAST = 1.5;
+export const TEMPERATURE_CONTRAST = 2;
 const IRRADIATED_FRACTION = 0.05;
 const REFERENCE_FLUX = Math.max(...Array.from({ length: 200 }, (_, i) => pageThorneFlux(0, 6 + i * 0.1)));
 
@@ -169,7 +169,9 @@ export class Engine {
         uForeColor: null,
         uForeDepth: null,
         uForeGlow: null,
+        uForeAveraged: false,
         uForeDefaultDepth: 1e6,
+        uExposure: 1,
         uDebug: 0,
         uWeight: 1,
       }),
@@ -447,6 +449,7 @@ export class Engine {
     u.uTanHalfFov.value = tan;
     u.uPixelAngle.value = (2 * tan) / this.targets.h;
     u.uTime.value = shot.time;
+    u.uExposure.value = shot.exposure;
     u.uDiskGain.value = shot.diskGain;
     u.uDiskT.value = shot.diskTemperature;
     u.uFront.value.set(shot.diskFront ?? 0, shot.diskFrontGain ?? 0);
@@ -469,7 +472,7 @@ export class Engine {
     return camera;
   }
 
-  renderSample(shot, quality, { jitter = [0, 0], stratum = 0, target = this.targets.sample, debug = 0, ring = false, keep = false } = {}) {
+  renderSample(shot, quality, { jitter = [0, 0], stratum = 0, target = this.targets.sample, debug = 0, ring = false, keep = false, layer = null } = {}) {
     const u = this.passes.geodesic.uniforms;
     const camera = this.applyShot(shot, quality);
     this.lastCamera = camera;
@@ -477,13 +480,14 @@ export class Engine {
     u.uJitter.value.set(jitter[0], jitter[1]);
     u.uStratum.value = stratum;
     u.uDebug.value = debug;
-    const has = !debug && this.foreground?.render(shot, camera, jitter);
-    u.uHasForeground.value = Boolean(has);
-    if (has) {
-      u.uForeColor.value = this.foreground.color;
-      u.uForeDepth.value = this.foreground.distance;
-      u.uForeGlow.value = this.foreground.glow;
-      u.uForeDefaultDepth.value = this.foreground.defaultDistance;
+    const fore = layer ?? (!debug && this.foreground?.render(shot, camera, jitter) ? this.foreground.layer() : null);
+    u.uHasForeground.value = Boolean(fore);
+    if (fore) {
+      u.uForeColor.value = fore.color;
+      u.uForeDepth.value = fore.distance;
+      u.uForeGlow.value = fore.glow;
+      u.uForeAveraged.value = fore.averaged;
+      u.uForeDefaultDepth.value = fore.defaultDistance;
     }
     if (this.band < 1 && !ring) {
       target.scissorTest = false;
@@ -518,7 +522,7 @@ export class Engine {
     const points = shot.readoutAlpha > 0 && this.criticalPixels(this.lastCamera);
     if (!points) return [0, 0];
     const scale = this.height / this.targets.h / 2;
-    return [0, shot.readoutLift].map((lift, k) => {
+    return [shot.readoutSide, shot.readoutLift].map((lift, k) => {
       const v = points.map((p) => p[k]);
       const low = Math.min(...v);
       const high = Math.max(...v);
@@ -561,14 +565,14 @@ export class Engine {
   }
 
   /** Refines the ribbon in place: the target already holds the mean of n samples and ends as the mean of n + extra. */
-  refineRing(shotAt, quality, n, extra, target, frame) {
+  refineRing(shotAt, quality, n, extra, target, frame, layer = null) {
     if (!this.placeRing([0, 0.5, 1].map((x) => this.applyShot(shotAt(x), quality)))) return;
     for (let i = 0; i < extra; i++) {
       const shot = shotAt((i + 0.5) / extra);
       this.ring.material.blendAlpha = i === 0 ? n / (n + extra) : 1;
       this.passes.geodesic.uniforms.uWeight.value = 1 / (n + extra);
       const jitter = [halton(n + i + 1, 2) - 0.5, halton(n + i + 1, 3) - 0.5];
-      this.renderSample(shot, quality, { jitter, stratum: ((i + 0.5) / extra + frame * 0.61803398875) % 1, target, ring: true });
+      this.renderSample(shot, quality, { jitter, stratum: ((i + 0.5) / extra + frame * 0.61803398875) % 1, target, ring: true, layer });
       this.passes.geodesic.uniforms.uWeight.value = 1;
     }
   }
@@ -587,6 +591,15 @@ export class Engine {
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     const zoom = Math.log(Math.tan((shut.fov * Math.PI) / 360) / Math.tan((open.fov * Math.PI) / 360));
     u.uPan.value.set(dot(q.up, p.forward) / n, dot(q.right, p.forward) / -n, dot(q.right, p.up) / n, zoom / n);
+  }
+
+  /** The cameras of the finer time steps that the foreground takes within light sample i of n. */
+  moments(shotAt, quality, i, n, count) {
+    return Array.from({ length: count }, (_, k) => {
+      const shot = shotAt((i + (k + 0.5) / count) / n);
+      const at = i * count + k + 1;
+      return { shot, camera: this.applyShot(shot, quality), jitter: [halton(at, 2) - 0.5, halton(at, 3) - 0.5] };
+    });
   }
 
   /** Renders one displayed frame from samples of shotAt(x), x in [0, 1) across the shutter. */
@@ -615,15 +628,18 @@ export class Engine {
     this.setFlow(shotAt(0), shotAt(1), n);
     const { copy } = this.passes;
     this.targets.sum.scissorTest = false;
+    const moments = shot.moon > 0 ? (quality.moments ?? 1) : 1;
+    if (moments > 1) this.foreground.open();
     for (let i = 0; i < n; i++) {
       shot = shotAt((i + 0.5) / n);
       const jitter = [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5];
-      camera = this.renderSample(shot, quality, { jitter, stratum: ((i + 0.5) / n + frame * 0.61803398875) % 1 });
+      const layer = moments > 1 ? this.foreground.renderMoments(this.moments(shotAt, quality, i, n, moments), 1 / n) : null;
+      camera = this.renderSample(shot, quality, { jitter, layer, stratum: ((i + 0.5) / n + frame * 0.61803398875) % 1 });
       copy.uniforms.uSource.value = this.targets.sample.texture;
       copy.uniforms.uWeight.value = 1 / n;
       this.draw(copy, this.targets.sum);
     }
-    if (quality.ring) this.refineRing(shotAt, quality, n, quality.ring, this.targets.sum, frame);
+    if (quality.ring) this.refineRing(shotAt, quality, n, quality.ring, this.targets.sum, frame, moments > 1 ? this.foreground.layer(this.foreground.means[1]) : null);
     shot = shotAt(0.5);
     this.finish(shot, this.targets.sum, frame);
     return { shot, camera };

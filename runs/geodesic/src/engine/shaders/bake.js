@@ -190,10 +190,10 @@ void main() {
     vec2 curl = bend + (arms.ra - 0.5) * vec2(0.22, 0.30);
     vec4 mid = strand(turn, lr, z * 1.9 + 0.6, vec2(3.0, 3.1), curl);
     vec2 fold = curl * 1.7 + (mid.ra - 0.5) * vec2(0.16, 0.26);
-    vec4 fine = strand(turn, lr, z * 3.1 + 0.1, vec2(5.0, 9.5), fold);
-    vec4 thin = strand(turn, lr, z * 5.0 + 0.5, vec2(7.0, 27.0), fold * 1.6);
+    vec4 fine = strand(turn, lr, z * 3.1 + 0.1, vec2(3.0, 10.5), fold);
+    vec4 thin = strand(turn, lr, z * 5.0 + 0.5, vec2(4.0, 31.0), fold * 1.6);
     float patchy = smoothstep(0.34, 0.66, mid.a);
-    float ridge = 0.95 * (arms.g - 0.586) + 0.42 * (mid.g - 0.586) + (0.16 + 0.42 * patchy) * (fine.g - 0.586) + (0.10 + 0.34 * (1.0 - patchy)) * (thin.g - 0.586);
+    float ridge = 0.95 * (arms.g - 0.586) + 0.42 * (mid.g - 0.586) + (0.16 + 0.42 * patchy) * (0.35 * (fine.g - 0.586) + 1.1 * (fine.r - 0.5)) + (0.10 + 0.34 * (1.0 - patchy)) * (0.25 * (thin.g - 0.586) + 1.2 * (thin.a - 0.5));
     float body = 0.95 * (big.a - 0.5) + 0.40 * (arms.a - 0.5);
     sum += weight * vec3((ridge + body) * 8.0, (0.8 * (mid.r - 0.5) + 1.1 * (fine.a - 0.5) + 0.9 * (thin.r - 0.5)) * 7.0, (big.r - 0.5) * 12.0);
     power += weight * weight;

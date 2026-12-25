@@ -1,6 +1,8 @@
 import { mulberry32 } from '../physics/kerr.js';
 
-/** Geometry of the shepherd moon: a cratered body cut into convex pieces, with the side that faces the hole pulled away along the tidal stream. */
+/** Geometry of the shepherd moon: an old cratered globe that has lost one flank. The broken pieces are convex and drift off along the wound's axis. */
+const WOUND = [-0.62, 0.42, 0.66].map((v, i, all) => v / Math.hypot(...all));
+const along = (d) => d[0] * WOUND[0] + d[1] * WOUND[1] + d[2] * WOUND[2];
 
 function lattice(seed) {
   const rand = mulberry32(seed);
@@ -46,7 +48,7 @@ function icosphere(detail) {
   return { points, index };
 }
 
-/** Pieces of a power diagram: one heavy core, broad plates around it, and a crushed cap on the side that faces the hole. */
+/** Pieces of a power diagram: one heavy core and a crushed cap where the flank came off. */
 function fracture(rand) {
   const onSphere = () => {
     const z = rand() * 2 - 1;
@@ -54,7 +56,7 @@ function fracture(rand) {
     const s = Math.sqrt(1 - z * z);
     return [s * Math.cos(p), s * Math.sin(p), z];
   };
-  const seeds = [{ p: [0.24, 0.02, 0], w: 0.62, detail: 60 }];
+  const seeds = [{ p: WOUND.map((v) => v * -0.22), w: 0.70, detail: 104 }];
   const scatter = (count, spacing, weight, detail, place) => {
     for (let tries = 0, made = 0; made < count && tries < 6000; tries++) {
       const p = place(onSphere());
@@ -65,9 +67,8 @@ function fracture(rand) {
       made += 1;
     }
   };
-  scatter(60, 0.16, 0.014, 11, (d) => (d[0] < -0.44 ? d.map((v) => v * (0.62 + 0.36 * rand())) : null));
-  scatter(5, 0.62, 0.05, 24, (d) => (d[0] > -0.42 && d[0] < 0.55 ? d.map((v) => v * 0.84) : null));
-  scatter(16, 0.11, 0.004, 9, (d) => (Math.abs(d[1] * 0.8 + d[2] * 0.6 - 0.25 * d[0]) < 0.07 && d[0] > -0.5 ? d.map((v) => v * 0.94) : null));
+  scatter(4, 0.42, 0.024, 26, (d) => (along(d) > 0.74 ? d.map((v) => v * (0.74 + 0.16 * rand())) : null));
+  scatter(150, 0.10, 0.006, 11, (d) => (along(d) > 0.60 ? d.map((v) => v * (0.60 + 0.38 * rand())) : null));
   return seeds;
 }
 
@@ -86,19 +87,19 @@ export function buildMoon({ seed = 11 } = {}) {
     }
     return sum;
   };
-  const craters = Array.from({ length: 170 }, () => {
+  const craters = Array.from({ length: 620 }, () => {
     const p = [rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1];
     const l = Math.hypot(...p) || 1;
-    return { d: p.map((v) => v / l), size: 0.035 + 0.46 * rand() ** 4.2, fresh: 0.55 + 0.75 * rand() };
+    const size = Math.min(0.022 * (rand() + 1e-3) ** -0.52, 0.34);
+    return { d: p.map((v) => v / l), size, fresh: 0.45 + 0.6 * rand(), cut: Math.cos(Math.min(2 * size, 3)) };
   });
   const surface = (d) => {
-    let h = 0.13 * fbm(d[0] * 1.1 + 3, d[1] * 1.1, d[2] * 1.1, 2) + 0.035 * fbm(d[0] * 4 + 3, d[1] * 4, d[2] * 4, 4);
-    h -= 0.018 * Math.abs(fbm(d[0] * 2.6 + 9, d[1] * 2.6, d[2] * 2.6, 4)) ** 0.7;
+    let h = 0.055 * fbm(d[0] * 1.1 + 3, d[1] * 1.1, d[2] * 1.1, 2) + 0.022 * fbm(d[0] * 5 + 3, d[1] * 5, d[2] * 5, 5);
     for (const c of craters) {
       const cosine = d[0] * c.d[0] + d[1] * c.d[1] + d[2] * c.d[2];
-      if (cosine < 0.2) continue;
+      if (cosine < c.cut) continue;
       const q = Math.acos(Math.min(1, cosine)) / c.size;
-      if (q < 2) h += c.size * c.fresh * (q < 1 ? 0.34 * (q ** 3 - 0.78) : 0.075 * Math.exp(-(q - 1) * 4.5));
+      h += c.size ** 0.85 * c.fresh * (q < 1 ? 0.17 * (q ** 3 - 0.78) : 0.0374 * Math.exp(-(q - 1) * 4.5) * (2 - q));
     }
     return 1 + h;
   };
@@ -120,15 +121,13 @@ export function buildMoon({ seed = 11 } = {}) {
         return { n: n.map((v) => v / l), reach: (l * l + w - q.w) / (2 * l) - 0.002 };
       });
     if (planes.some(({ reach }) => reach < 0.012)) continue;
-    const loose = Math.max(0, -s[0] - 0.36) / 0.62;
-    const pull = 0.62 * loose ** 1.5;
+    const loose = Math.max(0, along(s) - 0.44) / 0.54;
+    const pull = detail > 50 ? 0 : 0.42 * loose ** 1.4;
     const shift = [
-      -pull * (0.55 + 0.9 * rand()) + 0.008 * (rand() - 0.5),
-      s[1] * pull * 0.7 + pull * (0.35 + 0.75 * rand()),
-      s[2] * pull * 0.8 + pull * 0.4 * (rand() - 0.5),
+      ...[0, 1, 2].map((k) => pull * (WOUND[k] * (0.45 + 0.9 * rand()) + s[k] * 0.55 + 0.35 * (rand() - 0.5)) + 0.004 * (rand() - 0.5)),
     ];
     const axis = normalizeTo([rand() - 0.5, rand() - 0.5, rand() - 0.5]);
-    const twist = (rand() - 0.5) * (detail > 30 ? 0 : 0.035 + pull * 3.2);
+    const twist = (rand() - 0.5) * (detail > 50 ? 0 : 0.05 + pull * 3.2);
     const base = position.length / 3;
     const ss = s[0] ** 2 + s[1] ** 2 + s[2] ** 2;
     const ct = Math.cos(twist);
@@ -184,9 +183,16 @@ export function buildDebris({ count = 1500, seed = 5 } = {}) {
   const noise = lattice(seed);
   const { points, index } = icosphere(3);
   const position = new Float32Array(points.length * 3);
+  const breaks = Array.from({ length: 11 }, () => {
+    const z = 2 * rand() - 1;
+    const around = 2 * Math.PI * rand();
+    const s = Math.sqrt(1 - z * z);
+    return [s * Math.cos(around), s * Math.sin(around), z, 0.62 + 0.42 * rand()];
+  });
   points.forEach((d, i) => {
-    const r = 1 + 0.55 * noise(d[0] * 1.7 + 4, d[1] * 1.7, d[2] * 1.7) + 0.16 * noise(d[0] * 5, d[1] * 5, d[2] * 5);
-    position.set([d[0] * r, d[1] * r * 0.72, d[2] * r * 0.86], i * 3);
+    const cut = breaks.reduce((least, [x, y, z, h]) => Math.min(least, h / Math.max(d[0] * x + d[1] * y + d[2] * z, 1e-3)), 1.35);
+    const r = cut * (1 + 0.10 * noise(d[0] * 5, d[1] * 5, d[2] * 5));
+    position.set([d[0] * r * 1.1, d[1] * r * 0.74, d[2] * r * 0.9], i * 3);
   });
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
@@ -211,7 +217,7 @@ export function buildDebris({ count = 1500, seed = 5 } = {}) {
 }
 
 /** Bounds of the vapour tail in the moon's frame, in moon radii. */
-export const TAIL_BOX = { low: [-2.6, -11.6, -1.7], high: [5.4, 2.2, 1.7] };
+export const TAIL_BOX = { low: [-3.4, -12.6, -2.9], high: [6.4, 3.0, 2.9] };
 
 export function buildTail() {
   const { low, high } = TAIL_BOX;

@@ -99,8 +99,9 @@ export async function renderScore({ rest = async () => {} } = {}) {
     }
     await rest();
   }
-  m.air({ from: moonClosest - 3.2, to: moonClosest + 2.2, seed: 77, width: 0.7, gain: envelope([[moonClosest - 3.2, 0], [moonClosest - 0.5, 0.20], [moonClosest, 0.36], [moonClosest + 0.6, 0.14], [moonClosest + 2.2, 0]]), centre: (t) => 420 * (1 - 0.62 * Math.tanh((t - moonClosest) * 2.6)) + 120, pan: (t) => 0.8 * Math.tanh((t - moonClosest) * 1.4 + 0.4) });
-  m.drop({ at: moonClosest - 0.05, high: 62, low: 27, fall: 0.5, gain: 0.5, decay: 1.5, knock: 0.05 });
+  m.dip({ from: moonClosest - 2, to: moonClosest, gain: envelope([[moonClosest - 2, 1], [moonClosest - 0.5, 0.3], [moonClosest - 0.05, 0.22], [moonClosest, 1]]) });
+  m.air({ from: moonClosest - 3.2, to: moonClosest + 2.2, seed: 77, width: 0.7, gain: envelope([[moonClosest - 3.2, 0], [moonClosest - 0.7, 0.18], [moonClosest - 0.1, 0.22], [moonClosest + 0.05, 0.40], [moonClosest + 0.6, 0.16], [moonClosest + 2.2, 0]]), centre: (t) => 420 * (1 - 0.62 * Math.tanh((t - moonClosest) * 2.6)) + 120, pan: (t) => 0.8 * Math.tanh((t - moonClosest) * 1.4 + 0.4) });
+  m.drop({ at: moonClosest, high: 78, low: note('F1'), fall: 0.22, gain: 0.95, decay: 2.4, knock: 0.2 });
   for (let i = 0; i < 26; i++) {
     const u = rand();
     m.glass({ at: moonClosest - 1.6 + 3 * u, freq: 1900 + 4200 * rand(), gain: 0.012 + 0.012 * rand(), pan: -0.9 + 1.8 * u, decay: 0.22 + 0.4 * rand(), send: 0.8, bright: 0.5 });

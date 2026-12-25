@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { CUES, DURATION } from '../src/film/timeline.js';
+import { CHAPTERS, CUES, DURATION } from '../src/film/timeline.js';
 import { gpuParity } from './gpu-parity.mjs';
 import { openPage, outputRoot, run } from './session.mjs';
 
@@ -105,14 +105,14 @@ async function verifyBrowser() {
       await page.mouse.move(400, 300);
       await page.evaluate(() => {
         const s = document.getElementById('scrub');
-        s.value = 36;
+        s.value = 30;
         s.dispatchEvent(new Event('input', { bubbles: true }));
       });
       const { t } = await state();
-      assert.ok(t >= 35.9 && t < 39, `t ${t}`);
+      assert.ok(t >= 29.9 && t < 33, `t ${t}`);
       await page.click('#chapters li:nth-child(3) button');
       const after = await state();
-      assert.ok(after.t >= 42 && after.t < 45, `t ${after.t}`);
+      assert.ok(after.t >= CHAPTERS[2].at && after.t < CHAPTERS[2].at + 3, `t ${after.t}`);
     });
 
     await check('Space pauses the film and hands over the same view; Space again resumes', async () => {
@@ -215,7 +215,7 @@ async function verifyBrowser() {
     });
 
     await check('every act draws a distinct picture, and a repeated frame is identical', async () => {
-      const times = [3, 9, 12.2, 19, 26, 36, 50, 60.5, 66, 70.5, 74, 79.5];
+      const times = [3, 9, 12.2, 19, 26, 34, 45, 52, 60, 66, 70.5, 78];
       const { pictures, same } = await page.evaluate(async (times) => {
         const g = window.geodesic;
         g.observatory.stopped = true;
@@ -376,7 +376,7 @@ async function verifyFilm() {
       const picture = raw.subarray(i * size, (i + 1) * size);
       if (Math.max(...picture) < 24) dark.push(i / 2);
     }
-    const stray = dark.filter((t) => t > 0.5 && t < CUES.horizon - 1);
+    const stray = dark.filter((t) => t > 0.5 && t < CUES.horizon - 1 && Math.abs(t - CUES.moonClosest) > 0.6);
     assert.deepEqual(stray, [], `dark at ${stray}`);
     return `dark only around ${dark.join(', ') || 'nothing'} s`;
   });

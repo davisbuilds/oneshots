@@ -37,8 +37,9 @@ vec3 shade(vec3 n, vec3 v, vec3 albedo, float rough, float open, float glow, vec
     float through = pow(clamp(dot(-v, l) * 0.5 + 0.5, 0.0, 1.0), 6.0);
     sum += uSunColor[i] * (albedo * lit + min(d * f, 3.0) * lit * 0.35 + deep * (lit * 0.05 + 0.012 * through) * glow) * open;
   }
-  vec3 sky = textureLod(uGalaxy, uToSky * n, 6.0).rgb;
-  return (sum + albedo * (sky + vec3(0.0016, 0.0021, 0.0032)) * uAmbient * (0.3 + 0.7 * open)) * uGain;
+  vec3 sky = textureLod(uGalaxy, uToSky * n, 6.0).rgb + vec3(0.0016, 0.0021, 0.0032);
+  float core = pow(clamp((uToSky * n).x * 0.62 + 0.38, 0.0, 1.0), 1.6);
+  return (sum + albedo * (sky + vec3(0.062, 0.056, 0.050) * core) * uAmbient * (0.3 + 0.7 * open)) * uGain;
 }
 `;
 
@@ -116,7 +117,7 @@ void main() {
   float t = spin.w + uTumble * (0.3 + 1.2 * abs(spin.x));
   vec3 p = turn(position, axis, t) * place.w + place.xyz;
   vNormal = turn(normal, axis, t);
-  vHome = position * 0.35 + spin.xyz;
+  vHome = position * 0.8 + spin.xyz;
   vec4 view = modelViewMatrix * vec4(p, 1.0);
   vView = view.xyz;
   gl_Position = projectionMatrix * view;
@@ -132,9 +133,10 @@ uniform mat3 uEyeToBody;
 ${ICE}
 void main() {
   vec3 view = normalize(uEyeToBody * -vView);
-  vec3 n = bumped(normalize(vNormal), vHome, 0.05);
-  float tone = textureLod(uNoise, vHome, 0.0).g;
-  outColor = vec4(shade(n, view, mix(vec3(0.24, 0.235, 0.24), vec3(0.66, 0.68, 0.72), tone), 0.55, 1.0, 0.35, vec3(0.46, 0.47, 0.50)), 1.0);
+  vec3 facet = normalize(uEyeToBody * cross(dFdx(vView), dFdy(vView)));
+  vec3 n = bumped(normalize(mix(normalize(vNormal), facet, 0.55)), vHome, 0.15);
+  float tone = smoothstep(0.35, 0.8, 0.6 * textureLod(uNoise, vHome * 0.6, 0.0).g + 0.4 * textureLod(uNoise, vHome * 2.3, 0.0).g);
+  outColor = vec4(shade(n, view, mix(vec3(0.13, 0.12, 0.115), vec3(0.50, 0.50, 0.51), tone), 0.6, 1.0, 0.35, vec3(0.46, 0.47, 0.50)), 1.0);
   outDistance = vec4(length(vView), 0.0, 0.0, 1.0);
 }`;
 
@@ -177,16 +179,17 @@ float vapour(vec3 p) {
   float width = 0.62 + 1.15 * s;
   vec2 q = vec2(p.x - 2.6 * s * s + 0.15, p.z * 1.7) / width;
   float d2 = dot(q, q);
-  if (d2 > 5.0) return 0.0;
   vec3 w = vec3(q.x * 0.17 + 0.1 * sin(p.y * 0.23), p.y * 0.034 + uDrift * 0.03, q.y * 0.17 + 0.4);
   vec4 broad = textureLod(uNoise, w, 0.0);
   vec4 fine = textureLod(uNoise, w * vec3(3.1, 2.3, 3.1) + (broad.rga - 0.5) * 0.35, 0.0);
   float strands = 0.55 * (broad.g - 0.586) + 0.75 * (fine.g - 0.586) + 0.35 * (broad.a - 0.5);
-  float envelope = exp(-1.5 * d2) * pow(max(1.0 - s, 0.0), 1.6) * smoothstep(1.2, -0.9, p.y);
-  float stream = max(envelope * (1.0 + 5.5 * strands) - 0.10 * (1.0 - 3.0 * strands), 0.0) / (width * width);
+  float envelope = exp(-1.5 * d2) * smoothstep(5.0, 3.5, d2) * pow(max(1.0 - s, 0.0), 1.6) * smoothstep(1.2, -0.9, p.y);
+  float stream = max(envelope * (1.0 + 7.5 * strands) - 0.10 * (1.0 - 3.0 * strands), 0.0) / (width * width);
+  vec3 room = min(p - uBoxLow, uBoxHigh - p);
+  float feather = smoothstep(0.0, 1.0, room.x) * smoothstep(0.0, 1.2, room.y) * smoothstep(0.0, 0.8, room.z);
   float r = length(p);
-  float coma = 0.35 * exp(-max(r - 1.0, 0.0) * 2.6) * (0.4 + 1.6 * fine.r);
-  return stream + coma;
+  float coma = 0.35 * exp(-max(r - 1.0, 0.0) * 2.6) * smoothstep(2.8, 1.8, r) * (0.4 + 1.6 * fine.r);
+  return (stream + coma) * feather;
 }
 
 void main() {
@@ -209,11 +212,27 @@ void main() {
     float t = t0 + (float(i) + dither) * dt;
     vec3 p = o + d * t;
     float shadow = p.x > 0.0 ? smoothstep(0.86, 1.06 + 0.10 * p.x, length(p.yz)) : 1.0;
-    sum += vapour(p) * (0.08 + 0.92 * shadow) * smoothstep(0.1, 1.6, t);
+    sum += vapour(p) * (0.08 + 0.92 * shadow) * smoothstep(0.4, 4.0, t);
   }
   vec3 light = vec3(0.0);
   for (int i = 0; i < 3; i++) light += uSunColor[i] * (0.10 + 0.55 * pow(max(dot(d, uSun[i]), 0.0), 4.0));
-  outColor = vec4(light * vec3(0.92, 1.0, 1.10) * sum * dt * 0.055 * uGain, 0.0);
+  outColor = vec4(light * vec3(1.06, 0.98, 0.88) * sum * dt * 0.055 * uGain, 0.0);
+}`;
+
+/** Adds one moment of the foreground to a running mean. Distances are weighted by coverage and divided out by the reader. */
+export const GATHER_FRAGMENT = /* glsl */ `${HEADER}
+layout(location = 0) out vec4 outColor;
+layout(location = 1) out vec4 outDistance;
+uniform sampler2D uColor;
+uniform sampler2D uDistance;
+uniform sampler2D uGlow;
+uniform float uWeight;
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  vec4 c = texelFetch(uColor, at, 0);
+  c.rgb += texelFetch(uGlow, at, 0).rgb;
+  outColor = c * uWeight;
+  outDistance = vec4(texelFetch(uDistance, at, 0).r * c.a * uWeight, 0.0, 0.0, 0.0);
 }`;
 
 export const RAY_VERTEX = /* glsl */ `

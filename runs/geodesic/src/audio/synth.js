@@ -218,6 +218,16 @@ export class Mixer {
     );
   }
 
+  /** Scales everything mixed so far, so sounds added afterwards stand clear of it. */
+  dip({ from, to, gain }) {
+    const first = Math.max(0, Math.round(from * this.rate));
+    const last = Math.min(this.length, Math.round(to * this.rate));
+    for (let n = first; n < last; n++) {
+      const g = gain(n / this.rate);
+      for (const ch of [...this.dry, ...this.wet]) ch[n] *= g;
+    }
+  }
+
   /** Eight-line feedback delay network with damping: a very large, dark room. */
   reverb({ seconds = 6.5, damping = 0.28, level = 0.9, duck = null }) {
     const { rate, length } = this;

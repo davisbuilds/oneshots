@@ -2,6 +2,7 @@ import { Player } from '../audio/player.js';
 import { RayFan } from '../engine/rays.js';
 import { azimuthOffset, cauchyRadius, horizonRadius, orbitalSpeed, photonOrbitRadius, zamo } from '../physics/kerr.js';
 import { observerFrame, observerRates } from '../physics/observer.js';
+import { BASE_SHOT } from '../film/shot.js';
 import { CHAPTERS, CUES, DURATION, SHUTTER, SIM_RATE, filmShot } from '../film/timeline.js';
 
 const FILM_ASPECT = 1920 / 804;
@@ -18,18 +19,18 @@ export const QUALITY = {
   ultra: { cap: 1, samples: 3, step: 0.8, maxSteps: 220, diskSampling: 1, ring: 6, plasma: [1536, 448] },
 };
 const SCALES = [1, 0.86, 0.74, 0.63, 0.54, 0.46, 0.38, 0.31, 0.25, 0.2];
-const TARGET_METER = 0.2;
+const TARGET_METER = 0.15;
 /** Film second whose framing opens the page. */
-const HERO_TIME = 30.6;
+const HERO_TIME = 16;
 /** From here on the film floods to white, so a camera taken over later starts from the last clear view. */
-const LAST_CLEAR = CUES.horizon - 2.2;
+const LAST_CLEAR = CUES.horizon - 5;
 
 const PRESETS = {
-  deep: { label: 'Deep field', r: 82, theta: 1.47, yaw: 0, pitch: 0, roll: 0, fov: 38 },
-  plane: { label: 'Disk plane', r: 14, theta: 1.435, yaw: -0.62, pitch: -0.06, roll: -0.2, fov: 56 },
-  polar: { label: 'Polar view', r: 25, theta: 0.13, yaw: 0, pitch: 0, roll: 0.2, fov: 42 },
-  skim: { label: 'Photon sphere skim', theta: 1.2, yaw: -1.12, pitch: 0.1, roll: 0.16, fov: 78 },
-  plunge: { label: 'Plunge', r: 7, theta: 0.62, yaw: 0, pitch: 0, roll: 0, fov: 74 },
+  deep: { label: 'Deep field', temperature: 1760, r: 82, theta: 1.47, yaw: 0, pitch: 0, roll: 0, fov: 38 },
+  plane: { label: 'Disk plane', temperature: 1000, r: 12.2, theta: 1.485, yaw: -0.08, pitch: -0.12, roll: -0.1, fov: 58 },
+  polar: { label: 'Polar view', temperature: 1320, r: 25, theta: 0.13, yaw: 0, pitch: 0, roll: 0.2, fov: 42 },
+  skim: { label: 'Photon sphere skim', temperature: 1200, theta: 1.2, yaw: -1.12, pitch: 0.1, roll: 0.16, fov: 78 },
+  plunge: { label: 'Plunge', temperature: 1200, r: 7, theta: 0.62, yaw: 0, pitch: 0, roll: 0, fov: 74 },
 };
 
 const CAMERA_KEYS = ['theta', 'azimuth', 'yaw', 'pitch', 'roll', 'fov', 'hover', 'spin', 'time', 'diskTemperature', 'diskTurbulence', 'diskGain', 'diskOuter', 'diskOpacity', 'skyGain', 'starGain', 'bloom', 'veil', 'streak'];
@@ -91,7 +92,7 @@ export class Observatory {
   heroShot() {
     const base = filmShot(HERO_TIME);
     const s = this.heroClock;
-    return { ...base, time: base.time + s * SIM_RATE, phi: base.phi - 0.05 * Math.sin(s * 0.09), theta: base.theta - 0.012 * (1 - Math.cos(s * 0.13)), fade: Math.min(1, s / 1.2) };
+    return { ...base, time: base.time + s * SIM_RATE, phi: base.phi + 0.04 * Math.sin(s * 0.09), theta: base.theta - 0.012 * (1 - Math.cos(s * 0.13)), yaw: -0.16, fade: Math.min(1, s / 1.2) };
   }
 
   freeFrom(shot) {
@@ -107,6 +108,7 @@ export class Observatory {
       grain: 0.008,
       readoutAlpha: 0,
       diskFront: 0,
+      moonLight: BASE_SHOT.moonLight,
       bloom: Math.min(shot.bloom, 1),
       veil: Math.min(shot.veil, 1),
       streak: Math.min(shot.streak, 0.05),
@@ -187,8 +189,9 @@ export class Observatory {
 
   preset(name) {
     if (this.mode !== 'explore') this.takeOver({ flow: true });
-    const p = PRESETS[name];
+    const { temperature, ...p } = PRESETS[name];
     const a = this.free.spin;
+    if (!this.ownTemperature) p.diskTemperature = temperature * (1 - 0.55 * a ** 6);
     const goal = { ...p, r: p.r ?? Math.max(3.05, photonOrbitRadius(a, true) * 1.03) };
     this.motion = 'hover';
     this.flow = true;
@@ -318,7 +321,10 @@ export class Observatory {
       });
     free('spin', (v) => (this.free.spin = v));
     free('inclination', (v) => (this.free.theta = this.free.theta > Math.PI / 2 ? Math.PI - (v * Math.PI) / 180 : (v * Math.PI) / 180));
-    free('temperature', (v) => (this.free.diskTemperature = v));
+    free('temperature', (v) => {
+      this.free.diskTemperature = v;
+      this.ownTemperature = true;
+    });
     free('turbulence', (v) => (this.free.diskTurbulence = v));
     const aim = () => {
       this.rays.configure({ centre: Number($('ray-aim').value), spread: Number($('ray-spread').value), tilt: (Number($('ray-tilt').value) * Math.PI) / 180 });
