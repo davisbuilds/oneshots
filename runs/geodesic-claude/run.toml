@@ -1,6 +1,6 @@
 # Run manifest — see RUNS.md at the repository root for the field reference.
 schema = 1
-slug = "geodesic"
+slug = "geodesic-claude"
 title = "Geodesic"
 summary = "A 76-second film and a playable observatory of a spinning black hole, drawn by one real-time WebGL 2 engine that traces every pixel as a light ray through Kerr spacetime, with a score synthesized in code and an independent physics test suite."
 date = 2026-12-25

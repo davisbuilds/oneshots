@@ -14,7 +14,7 @@ Einstein ring that opens the film all come out of one set of equations.
   no network, no install.
 - **Watch it:** `output/geodesic.mp4` (1920 × 804, 30 fps, H.264 and AAC stereo).
   It is too large to commit. Build it with the commands below, or fetch it with
-  `python3 scripts/fetch_assets.py geodesic` once the release exists.
+  `python3 scripts/fetch_assets.py geodesic-claude` once the release exists.
 
 ## The film
 
@@ -49,7 +49,7 @@ The telemetry reads the same observer the renderer is using for that frame.
 
 ## Build and verify
 
-From `runs/geodesic/`, with Node 24, `ffmpeg` and the repository's dependencies
+From `runs/geodesic-claude/`, with Node 24, `ffmpeg` and the repository's dependencies
 (`pnpm install --frozen-lockfile` at the root):
 
 ```bash
