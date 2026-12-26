@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GEODESIC — Falling Into a Spinning Black Hole</title>
+  <style>
+    :root {
+      --bg-panel: rgba(10, 13, 19, 0.72);
+      --border: rgba(210, 224, 245, 0.16);
+      --text: #eef2f8;
+      --muted: rgba(214, 224, 240, 0.64);
+      --accent: #7cc4ff;
+      --gold: #f0be74;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #000; color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    #stage { display: block; width: 100vw; height: 100vh; cursor: grab; }
+    #stage:active { cursor: grabbing; }
+
+    .cinema-title {
+      position: fixed; pointer-events: none; z-index: 20;
+      opacity: 0; visibility: hidden;
+      transition: opacity 0.12s linear;
+    }
+    #open-title {
+      left: 48px; bottom: 54px;
+    }
+    #open-title h1 {
+      font-size: clamp(22px, 3vw, 38px); font-weight: 300;
+      letter-spacing: 0.42em; color: rgba(244, 247, 255, 0.94);
+      text-shadow: 0 2px 24px rgba(0, 0, 0, 0.85);
+    }
+    #open-title p {
+      margin-top: 8px; font-size: 11px; letter-spacing: 0.28em;
+      text-transform: uppercase; color: rgba(220, 232, 250, 0.72);
+    }
+    #close-title {
+      inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center;
+    }
+    #close-title h1 {
+      font-size: clamp(30px, 4.4vw, 58px); font-weight: 200;
+      letter-spacing: 0.54em; padding-left: 0.54em;
+      color: rgba(248, 250, 255, 0.98);
+      text-shadow: 0 0 28px rgba(130, 185, 255, 0.28);
+    }
+    #close-title p {
+      margin-top: 16px; font-size: 13px; letter-spacing: 0.34em;
+      padding-left: 0.34em;
+      color: rgba(206, 224, 248, 0.82);
+    }
+
+    #hud {
+      position: fixed; inset: 0; pointer-events: none; z-index: 30;
+      transition: opacity 0.25s ease;
+    }
+    body.instant-hud #hud, body.instant-hud .cinema-title { transition: none !important; }
+    #hud.hidden-hud { opacity: 0; visibility: hidden; pointer-events: none; }
+    #hud.hidden-hud * { pointer-events: none !important; }
+
+    .top-bar {
+      position: absolute; top: 18px; left: 22px; right: 22px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+    }
+    .panel {
+      pointer-events: auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 10px;
+    }
+    .brand-bar {
+      display: flex; align-items: center; gap: 12px; padding: 9px 14px;
+    }
+    .brand-title {
+      font-size: 13px; font-weight: 600; letter-spacing: 0.3em;
+    }
+    .badge {
+      font-size: 10px; letter-spacing: 0.16em; padding: 3px 8px;
+      border-radius: 99px; background: rgba(124, 196, 255, 0.16);
+      color: var(--accent); border: 1px solid rgba(124, 196, 255, 0.32);
+    }
+    .act-label {
+      font-size: 12px; color: var(--muted); white-space: nowrap;
+    }
+    .btn {
+      pointer-events: auto; cursor: pointer;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border); color: var(--text);
+      border-radius: 7px; padding: 6px 11px; font-size: 11.5px;
+      letter-spacing: 0.06em; transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.32); }
+    .btn.active {
+      background: rgba(124, 196, 255, 0.22);
+      border-color: rgba(124, 196, 255, 0.65); color: #dff1ff;
+    }
+
+    .telemetry {
+      display: flex; align-items: center; gap: 16px; padding: 9px 15px;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    .tel-item { display: flex; flex-direction: column; gap: 2px; }
+    .tel-k { font-size: 9.5px; letter-spacing: 0.12em; color: var(--muted); }
+    .tel-v { font-size: 12.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+
+    #control-drawer {
+      position: absolute; top: 72px; right: 22px; width: 278px;
+      padding: 15px 16px; display: none; flex-direction: column; gap: 13px;
+    }
+    #control-drawer.open { display: flex; }
+    .ctrl-group { display: flex; flex-direction: column; gap: 5px; }
+    .ctrl-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; }
+    .ctrl-row label { color: var(--muted); letter-spacing: 0.08em; font-size: 10.5px; }
+    .ctrl-row span { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; color: var(--gold); }
+    .ctrl-sub { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px; color: var(--muted); }
+    input[type="range"] {
+      width: 100%; accent-color: var(--accent); cursor: pointer; height: 4px;
+    }
+    select {
+      background: rgba(255, 255, 255, 0.08); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 12px;
+    }
+    .preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .preset-btn {
+      cursor: pointer; background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border); color: var(--text);
+      border-radius: 6px; padding: 6px 8px; font-size: 11px; text-align: center;
+    }
+    .preset-btn:hover { background: rgba(124, 196, 255, 0.16); border-color: rgba(124, 196, 255, 0.45); }
+
+    .transport {
+      position: absolute; left: 22px; right: 22px; bottom: 18px;
+      padding: 10px 15px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .transport-row { display: flex; align-items: center; gap: 12px; }
+    #timeline-scrubber { flex: 1; }
+    #timecode {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11.5px; color: var(--muted); min-width: 116px; text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .chapters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .chapter-btn {
+      cursor: pointer; background: transparent; border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--muted); border-radius: 99px; padding: 3px 10px; font-size: 10.5px;
+    }
+    .chapter-btn:hover { color: var(--text); border-color: rgba(124, 196, 255, 0.5); }
+    .hint { margin-left: auto; font-size: 10.5px; color: rgba(205, 218, 238, 0.48); letter-spacing: 0.04em; }
+
+    #rays-legend {
+      position: absolute; left: 22px; top: 72px; padding: 9px 13px;
+      display: none; gap: 14px; align-items: center; font-size: 11px; color: var(--muted);
+    }
+    #rays-legend.visible { display: flex; }
+    .leg-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+
+    @media (max-width: 900px) {
+      .telemetry { display: none; }
+      .act-label, .hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div id="open-title" class="cinema-title">
+    <h1>GEODESIC</h1>
+    <p>Relativistic Raymarching in Kerr Spacetime</p>
+  </div>
+
+  <div id="close-title" class="cinema-title">
+    <h1>GEODESIC</h1>
+    <p>KERR SPACETIME · a* → 0.998</p>
+  </div>
+
+  <div id="hud">
+    <div class="top-bar">
+      <div class="panel brand-bar">
+        <span class="brand-title">GEODESIC</span>
+        <span id="mode-badge" class="badge">CINEMA FILM</span>
+        <span id="act-label" class="act-label">Act I — Quiet Approach &amp; Lensing</span>
+        <button id="btn-mode" class="btn" type="button">Explore</button>
+        <button id="btn-rays" class="btn" type="button" title="Toggle 3D Geodesic Rays (R)">3D Rays</button>
+        <button id="btn-audio" class="btn" type="button" title="Toggle Score Audio (M)">Audio Off</button>
+        <button id="btn-controls" class="btn" type="button" aria-expanded="false">Controls</button>
+      </div>
+
+      <div class="panel telemetry" aria-label="Relativistic Telemetry">
+        <div class="tel-item"><span class="tel-k">RADIUS</span><span id="tel-r" class="tel-v">15.00 r_s</span></div>
+        <div class="tel-item"><span class="tel-k">SPIN a*</span><span id="tel-spin" class="tel-v">0.000</span></div>
+        <div class="tel-item"><span class="tel-k">ORBITAL v/c</span><span id="tel-vel" class="tel-v">0.183 c</span></div>
+        <div class="tel-item"><span class="tel-k">REDSHIFT z</span><span id="tel-z" class="tel-v">0.03</span></div>
+        <div class="tel-item"><span class="tel-k">dτ / dt</span><span id="tel-dtau" class="tel-v">0.966</span></div>
+        <div class="tel-item"><span class="tel-k">PERF</span><span id="tel-fps" class="tel-v">60 FPS</span></div>
+      </div>
+    </div>
+
+    <div id="rays-legend" class="panel" aria-label="3D Geodesic Ray Legend">
+      <span><i class="leg-dot" style="background:#ff5a36"></i>Captured (r ≤ r_+)</span>
+      <span><i class="leg-dot" style="background:#ffe484"></i>Strong Deflection (&gt;90°)</span>
+      <span><i class="leg-dot" style="background:#56c8ff"></i>Escaping Geodesic</span>
+    </div>
+
+    <aside id="control-drawer" class="panel" aria-label="Observatory Controls">
+      <div class="ctrl-group">
+        <div class="ctrl-row"><label for="ctrl-spin">KERR SPIN a*</label><span id="val-spin">0.000</span></div>
+        <input id="ctrl-spin" type="range" min="0" max="0.998" step="0.002" value="0">
+        <div id="val-isco" class="ctrl-sub">r_ISCO 3.00 r_s · r_+ 1.00 r_s</div>
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-row"><label for="ctrl-inc">INCLINATION θ</label><span id="val-inc">82°</span></div>
+        <input id="ctrl-inc" type="range" min="10" max="170" step="1" value="82">
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-row"><label for="ctrl-temp">DISK TEMPERATURE</label><span id="val-temp">6400 K</span></div>
+        <input id="ctrl-temp" type="range" min="3200" max="9800" step="100" value="6400">
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-row"><label for="ctrl-turb">MRI TURBULENCE</label><span id="val-turb">86%</span></div>
+        <input id="ctrl-turb" type="range" min="0" max="1" step="0.02" value="0.86">
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-row"><label for="ctrl-quality">QUALITY</label></div>
+        <select id="ctrl-quality">
+          <option value="low">Low (Adaptive)</option>
+          <option value="medium">Medium</option>
+          <option value="high" selected>High (Default)</option>
+          <option value="cinema">Cinema</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-row"><label>Orbit Presets</label></div>
+        <div id="preset-buttons" class="preset-grid"></div>
+      </div>
+    </aside>
+
+    <div class="panel transport">
+      <div class="transport-row">
+        <button id="btn-play" class="btn" type="button">Pause</button>
+        <input id="timeline-scrubber" type="range" min="0" max="84" step="0.05" value="0" aria-label="Film timeline">
+        <span id="timecode">00:00.0 / 01:24.0</span>
+      </div>
+      <div class="chapters">
+        <div id="chapter-marks" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        <span class="hint">Drag to orbit · Scroll to zoom · Space Play/Pause · R 3D Rays · H Hide HUD</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/three.core.global.js"></script>
+  <script src="vendor/three.module.global.js"></script>
+  <script src="dist/geodesic.js"></script>
+</body>
+</html>

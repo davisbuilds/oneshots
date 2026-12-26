@@ -1,0 +1,36 @@
+schema = 1
+slug = "geodesic"
+title = "GEODESIC — Falling Into a Spinning Black Hole"
+summary = "A real-time WebGL2 Kerr-Schild general-relativistic raymarcher delivering an 84-second cinemascope film with synchronized stereo score and an offline interactive relativistic observatory."
+date = 2026-12-25
+kind = "long-horizon"
+medium = ["webgl2", "three.js", "glsl", "film", "interactive", "astrophysics", "audio"]
+hero = "preview/hero.webp"
+entry = "index.html"
+curator_note = ""
+
+[agent]
+model = "Gemini Neon"
+model_id = "unrecorded"
+harness = "Antigravity CLI"
+reasoning = "high"
+
+[run]
+brief = "brief.md"
+human_turns = 1
+wall_clock_minutes = 55
+log = "process/PROGRESS.md"
+snapshots = "process/snapshots"
+
+[build]
+command = "python3 tools/build.py && node tools/film.mjs --rebuild-score --size 1920x804 --fps 30 --quality cinema --crf 18"
+verify = "python3 tools/build.py --check && node --test tests/*.test.mjs && node verify.mjs && node tools/check_film.mjs"
+timeout_minutes = 60
+
+[[assets]]
+file = "geodesic.mp4"
+description = "84-second cinemascope film (1920 x 804, 30 fps, H.264 CRF 18) with synchronized 48 kHz stereo AAC score"
+
+[[assets]]
+file = "geodesic_score.wav"
+description = "Original procedurally synthesized stereo soundtrack (84.0 s, 48 kHz, 16-bit PCM WAV)"
