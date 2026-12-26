@@ -1,5 +1,5 @@
 schema = 1
-slug = "geodesic"
+slug = "geodesic-gemini"
 title = "GEODESIC — Falling Into a Spinning Black Hole"
 summary = "A real-time WebGL2 Kerr-Schild general-relativistic raymarcher delivering an 84-second cinemascope film with synchronized stereo score and an offline interactive relativistic observatory."
 date = 2026-12-25

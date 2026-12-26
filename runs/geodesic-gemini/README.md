@@ -13,7 +13,7 @@ A dual-nature Three.js / WebGL2 relativistic physics engine that produces both:
 
 ## Quick Start (Interactive Observatory)
 
-Open `runs/geodesic/index.html` directly in any WebGL2-capable desktop browser (double-click from disk or open `file:///.../runs/geodesic/index.html` — no local server or internet connection required).
+Open `runs/geodesic-gemini/index.html` directly in any WebGL2-capable desktop browser (double-click from disk or open `file:///.../runs/geodesic-gemini/index.html` — no local server or internet connection required).
 
 ### Interactive Controls
 - **Seamless takeover:** Drag anywhere on the canvas to orbit or scroll to zoom; camera control blends smoothly from the active film frame while preserving your film timestamp.
@@ -43,7 +43,7 @@ All equations use geometric units $G = c = M = 1$ ($r_s = 2M = 2$, spin axis alo
 
 ## Build, Film Render & Verification
 
-All commands run from `runs/geodesic/` (requires Node 24+, Python 3.11+, FFmpeg with `libx264`/`aac`, `cwebp`, and current Google Chrome via the repo's shared `scripts/browser.mjs` launcher):
+All commands run from `runs/geodesic-gemini/` (requires Node 24+, Python 3.11+, FFmpeg with `libx264`/`aac`, `cwebp`, and current Google Chrome via the repo's shared `scripts/browser.mjs` launcher):
 
 ```bash
 # Bundle src/*.js into dist/geodesic.js (verifies offline file:// bundle)
