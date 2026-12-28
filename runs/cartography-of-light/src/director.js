@@ -126,7 +126,7 @@ function pulseInStar(t, cam) {
     const tail = lin([1, head], [-1, lin([1, c.pos], [-1, cb.pos])]);
     const tl = norm(lin([1, tail], [-1, head]));
     pts.push([...lin([1, head], [Math.min(9, 1.5 + x * 5), tl]), 0]);
-    return { pts, flashes: [[...p0, Math.exp(-x * 2.2) * 2.5], [0, 0, 0, 0], [0, 0, 0, 0]] };
+    return { pts, flashes: [[...p0, smooth(0, 0.14, x) * Math.exp(-x * 2.2) * 2.5], [0, 0, 0, 0], [0, 0, 0, 0]] };
   }
   idx = 0;
   while (idx < nodes.length - 2 && t > nodes[idx + 1].t) idx++;
@@ -139,7 +139,7 @@ function pulseInStar(t, cam) {
   }
   const flashes = [0, 1, 2].map((j) => {
     const i = idx - j;
-    return i < 0 ? [0, 0, 0, 0] : [...NODE_POS[i], 1.7 * Math.exp(-(t - nodes[i].t) * 3.4)];
+    return i < 0 ? [0, 0, 0, 0] : [...NODE_POS[i], 1.7 * smooth(0, 0.14, t - nodes[i].t) * Math.exp(-(t - nodes[i].t) * 3.4)];
   });
   return { pts, flashes };
 }

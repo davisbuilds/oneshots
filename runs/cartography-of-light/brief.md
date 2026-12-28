@@ -116,3 +116,10 @@ Work in `runs/cartography-of-light/` following `RUNS.md` and `AGENTS.md`:
    4. Push your branch and open a PR with clear reproduction instructions, verification evidence, and highlights. Do not merge the PR without authorization.
 
 Take your time. Let every world breathe, make every transition feel like pure magic grounded in real optics, listen closely to every critique round, and don't stop until the final film and interactive observatory are unforgettable.
+
+
+---
+
+2026-12-28 11:44 EST, during the work:
+
+> if youd like to add some extra deps to the project to unlock better capabilities, thats fine... don't have to constrain yourself to whats currently available unless you see it as an extra challenge

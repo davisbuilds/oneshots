@@ -38,5 +38,9 @@ export async function renderWav(file) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv[2]?.startsWith('-')) {
+    console.log('Usage: node tools/render_score.mjs [score.wav]');
+    process.exit(process.argv[2] === '--help' ? 0 : 2);
+  }
   await renderWav(process.argv[2] ? path.resolve(process.argv[2]) : fileURLToPath(new URL('../output/cartography_of_light_score.wav', import.meta.url)));
 }

@@ -239,7 +239,7 @@ void main() {
       if (t > tMax) break;
       vec3 p = ro + rd * t;
       vec2 e = plasma(p);
-      float sigma = e.x * 0.085 * uDensity;
+      float sigma = e.x * 0.085 * uDensity * mix(0.10, 1.0, smoothstep(shell + 0.3, shell + 4.5, t));
       vec3 src = plasmaRamp(e.y) * (0.045 + 4.5 * pow(e.y, 3.7));
       if (uTrailCount > 0) {
         vec3 d = p - uTrail[0].xyz;

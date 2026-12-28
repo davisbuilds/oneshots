@@ -87,3 +87,14 @@ Declined, with reasons:
 - **Lens strength, lens mass, one scattering per cloud, an X-ray photon in the core.** All true. They are the film's licences, and the README and the interface say so.
 - **69.9° minimum deviation.** Right for a beam that slopes 7°, as the critic worked out. The row now says so.
 - **Stars beside the Sun, orange and teal, shared four-point flare.** Taste.
+
+## 2026-12-28 14:15 EST: final render, before critique round 3
+
+A scan of every frame of a quick pass found a three-frame near-whiteout at 8.7 s, where
+the camera passed through dense plasma. Plasma now fades close to the lens, and the
+scattering flashes ramp up over 0.14 s instead of starting at full strength.
+
+The full film was then rendered: 3,120 frames in 46.9 minutes. On this version
+`tools/check_film.mjs` passes 24 of 24, `tools/verify.mjs` 44 of 44 and the tests 45 of 45.
+
+Still open: critique round 3, final performance measurements, previews, README and pull request.
