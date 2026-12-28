@@ -95,6 +95,18 @@ try {
   await page.waitForTimeout(200);
   check('timeline scrubs', await page.evaluate(() => Math.abs(CARTOGRAPHY.time() - 78) < 0.6));
 
+  const segments = await page.evaluate(() => [...CARTOGRAPHY.timeline.PHASES, ...CARTOGRAPHY.timeline.TRANSITIONS].map(({ name, start, end }) => ({ name, start, end })));
+  const missed = [];
+  for (const { name, start, end } of segments) {
+    await page.mouse.click(bar.x + 46 + (bar.width - 58) * ((start + end) / 208), bar.y + bar.height - 8);
+    await page.waitForTimeout(80);
+    if (!(await page.evaluate((s) => Math.abs(CARTOGRAPHY.time() - s) < 0.1, start))) missed.push(name);
+  }
+  check('all 11 phase and transition markers jump to their start', segments.length === 11 && missed.length === 0, missed.join(', '));
+  await page.keyboard.press('Shift+Digit3');
+  await page.waitForTimeout(80);
+  check('Shift+3 opens the third transition', await page.evaluate(() => Math.abs(CARTOGRAPHY.time() - 49.5) < 0.1));
+
   const values = () => page.evaluate(() => [...document.querySelectorAll('.reading dd')].map((d) => d.textContent).join('|'));
   const cases = [
     [24, 'dustLoad', 2], [24, 'scatteringG', -0.2], [24, 'hardness', 1.4], [24, 'extinctionRv', 5.5], [42, 'lensMass', 2.4], [42, 'lensShift', 14], [58, 'dustBeta', 0.15], [58, 'windAngle', 15],

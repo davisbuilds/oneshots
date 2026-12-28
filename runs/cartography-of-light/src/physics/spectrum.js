@@ -112,7 +112,7 @@ export function bandName(nm) {
   if (nm < 380) return 'ultraviolet';
   if (nm < 450) return 'violet';
   if (nm < 485) return 'blue';
-  if (nm < 500) return 'cyan';
+  if (nm < 512) return 'blue-green';
   if (nm < 565) return 'green';
   if (nm < 590) return 'yellow';
   if (nm < 625) return 'orange';

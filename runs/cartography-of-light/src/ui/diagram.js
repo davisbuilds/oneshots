@@ -41,7 +41,7 @@ export class Diagram {
     this.g.clearRect(0, 0, r.width, r.height);
     this.g.lineCap = 'round';
     this.g.lineJoin = 'round';
-    this.g.font = '11.5px "IBM Plex Sans Condensed", sans-serif';
+    this.g.font = '13px "IBM Plex Sans Condensed", sans-serif';
     return [r.width, r.height];
   }
 
@@ -71,7 +71,7 @@ export class Diagram {
     this.g.stroke();
   }
 
-  label(s, x, y, align = 'left', style = `${INK}0.78)`) {
+  label(s, x, y, align = 'left', style = `${INK}0.94)`) {
     this.g.fillStyle = style;
     this.g.textAlign = align;
     this.g.fillText(s, x, y);
@@ -126,7 +126,7 @@ export class Diagram {
     g.fill();
     this.ring(cx, cy, R, 'rgba(240,120,100,0.8)', 1.2);
     this.dot(cx, cy, 2.6, '#fff');
-    this.label('Ionised to the Strömgren radius', 12, 18);
+    this.label('Strömgren sphere', 12, 18);
     const o = s.nebula?.cam ?? [0, 0, 1];
     const k = Math.min(1.45, Math.hypot(o[0], o[2])) / Math.max(1e-6, Math.hypot(o[0], o[2]));
     const ex = cx + o[0] * k * R;
@@ -147,8 +147,8 @@ export class Diagram {
     this.path(lobe, 'rgba(150,190,255,0.95)', 1.3);
     this.path([[px - 62, py], [px - 16, py]], `${INK}0.6)`, 1);
     this.dot(px - 12, py, 2, '#fff');
-    this.label('Dust phase function', w - 12, 18, 'right');
-    if (r?.tau) this.label(`τ ${r.tau}`, ex + 6, clamp(ey - 8, 30, h - 8), 'left', GOLD);
+    this.label('Dust scattering', w - 12, 18, 'right');
+    if (r?.tau) this.label(`τ = ${r.tau}`, 12, h - 8, 'left', GOLD);
   }
 
   lens(w, h, s) {
@@ -177,9 +177,13 @@ export class Diagram {
     this.dot(sx, sy, 3, '#bcd3ff');
     this.dot(ox, cy, 3, '#fff');
     this.label('observer', 8, cy + 20);
-    this.label('lens', lx, h - 8, 'center');
+    this.label('lens', lx, clamp(cy + re + 18, 24, h - 8), 'center');
     this.label('source', w - 8, clamp(sy + 20, 20, h - 8), 'right');
-    this.label('θ_E', lx + 8, cy - re + 4, 'left', 'rgba(170,200,255,0.95)');
+    const top = clamp(cy - re - 6, 14, h - 8);
+    this.label('θ', lx - 14, top, 'left', 'rgba(170,200,255,0.95)');
+    this.g.font = '9.5px "IBM Plex Sans Condensed", sans-serif';
+    this.label('E', lx - 7, top + 3, 'left', 'rgba(170,200,255,0.95)');
+    this.g.font = '13px "IBM Plex Sans Condensed", sans-serif';
   }
 
   comet(w, h, s, params) {
@@ -247,7 +251,7 @@ export class Diagram {
     this.path([[gx, base], [w - gx, base]], `${INK}0.5)`, 1);
     [400, 500, 600, 700].forEach((nm) => this.label(String(nm), X(nm), base + 15, 'center'));
     this.label('nm', w - 12, base + 15, 'right');
-    this.label('Direct sunlight e^−τ(λ)', 12, 18);
+    this.label('Sunlight after the air', 12, 18);
     this.label('here', w - 70, 18, 'right', '#fff');
     this.label('sea level', w - 12, 18, 'right', GOLD);
   }

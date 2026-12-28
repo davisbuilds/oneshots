@@ -39,7 +39,7 @@ vec2 toPage(vec2 p) { p -= NC; return vec2(p.x * NYC - p.y * NYS, p.x * NYS + p.
 vec2 fromPageDir(vec2 p) { return vec2(p.x * NYC + p.y * NYS, -p.x * NYS + p.y * NYC); }
 float pageH(vec2 q) {
   float u = abs(q.x);
-  float h = 0.44 - 0.24 * exp(-u * u / 0.55) - 0.10 * exp(-u / 2.6);
+  float h = 0.44 - 0.15 * exp(-u * u / 0.55) - 0.10 * exp(-u / 2.6);
   h += 0.05 * sin(u * 0.21) * (q.x > 0.0 ? 1.0 : 0.7);
   h -= 0.10 * smoothstep(9.0, 15.0, u);
   h += 0.012 * sin(q.x * 0.9 + q.y * 0.35) + 0.010 * sin(q.y * 0.8 - q.x * 0.3);
@@ -300,10 +300,13 @@ Hit hitRoom(vec3 ro, vec3 rd) {
     vec3 a = ro + rd * max(tp, 0.0);
     vec2 pa = toPage(a.xz), pb = toPage(p.xz);
     if (min(pa.x, pb.x) < NH.x + 0.4 && max(pa.x, pb.x) > -NH.x - 0.4 && min(pa.y, pb.y) < NH.y + 0.4 && max(pa.y, pb.y) > -NH.y - 0.4) {
-      float t0 = max(tp, 1e-3), last = t0;
-      bool was = false;
-      for (int i = 0; i <= 28; i++) {
-        float tt = mix(t0, t, float(i) / 28.0);
+      vec2 o2 = toPage(ro.xz);
+      vec2 iv = 1.0 / vec2(rd.x * NYC - rd.z * NYS, rd.x * NYS + rd.z * NYC);
+      vec2 sa = (-NH - o2) * iv, sb = (NH - o2) * iv;
+      float t0 = max(max(tp, 1e-3), max(min(sa.x, sb.x), min(sa.y, sb.y)) + 1e-4), last = t0;
+      float t9 = min(t, min(max(sa.x, sb.x), max(sa.y, sb.y)) - 1e-4);
+      if (t9 > t0) for (int i = 0; i <= 28; i++) {
+        float tt = mix(t0, t9, float(i) / 28.0);
         vec3 s = ro + rd * tt;
         vec2 q = toPage(s.xz);
         bool in1 = onPage(q) && s.y < pageH(q);
@@ -320,8 +323,8 @@ Hit hitRoom(vec3 ro, vec3 rd) {
           float gap = pageH(eq) - e.y;
           h.t = hi;
           h.q = vec3(eq.x, e.y, eq.y);
-          if (gap > 0.03) {
-            vec2 d = NH - abs(eq);
+          vec2 d = NH - abs(eq);
+          if (gap > 0.03 && min(d.x, d.y) < 0.05) {
             vec2 sn = d.x < d.y ? vec2(sign(eq.x), 0.0) : vec2(0.0, sign(eq.y));
             vec2 wn = fromPageDir(sn);
             h.n = vec3(wn.x, 0.0, wn.y);
@@ -506,7 +509,7 @@ vec3 surface(vec3 ro, vec3 rd, Hit h, bool detail) {
     n = normalize(n + vec3(fib * 0.030 + fib2 * 0.030 * fd, 0.0, fib2 * 0.030 * fd));
     ks = 0.012;
     rough = 0.4;
-    spectral = caustic(p.xz) * clamp(1.0 + (n.x - h.n.x) * -6.0, 0.6, 1.5);
+    spectral = caustic(p.xz) * clamp(1.0 + (n.x - h.n.x) * -6.0, 0.6, 1.5) + uAmb * PI * vec3(0.74, 0.62, 0.47);
   } else if (h.id == 3) {
     float leaf = 0.5 + 0.5 * sin(h.q.y * 150.0 + n3(vec3(h.q.xz * 0.05, h.q.y)).r * 8.0);
     alb = vec3(0.80, 0.72, 0.58) * mix(0.72, 1.0, mix(0.6, leaf, smoothstep(0.05, 0.01, foot)));

@@ -33,8 +33,8 @@ export function basisFor(az, el, roll = 0) {
 export const SOURCE_BASIS = basisFor(SOURCE_AZ, 0);
 export const SUN = dirAzEl(SUN_AZ, SUN_EL);
 
-const AZ = glide([[0, 242], [9, 236], [14.5, 230], [18, 226], [25, 223], [30.8, 226], [36, 226], [42.5, 226], [46, 214], [49.5, 183], [51.2, 122], [53, 54], [56, 60], [60, 64], [63.5, 55], [67, 14], [70.5, -9], [76, -16], [85, -21], [88.2, -14], [89.6, 1], [91, 7], [93, 8], [95, 6], [98, 2], [104, 0]], 0.9);
-const EL = glide([[0, 10], [7, 4], [10, 14], [12, 2], [14.5, -2], [18, 0], [24, 2], [30.8, 0], [42.5, 0], [49.5, -2], [53, -9], [57, -3], [61, 1], [67, 4], [70.5, 3], [76, -2], [80, -6], [83.5, 4], [85.5, 6.5], [87, 3], [88.2, -9], [89.3, -27], [90.6, -36], [92.5, -35], [95, -34], [98, -36], [100.5, -36.5], [104, -36.5]], 0.9);
+const AZ = glide([[0, 242], [9, 236], [14.5, 230], [18, 226], [25, 223], [30.8, 226], [36, 226], [42.5, 226], [46, 214], [49.5, 183], [50.5, 142], [51.5, 94], [52.4, 68], [53.4, 58], [56, 60], [60, 62], [61.6, 53], [63.1, 38], [64.4, 14], [65.6, -5], [67, -13], [69, -16], [70.5, -15], [76, -16], [85, -21], [88.2, -14], [89.6, 1], [91, 7], [93, 8], [95, 6], [98, 2], [104, 0]], 0.9);
+const EL = glide([[0, 10], [7, 4], [10, 14], [12, 2], [14.5, -2], [18, 0], [24, 2], [30.8, 0], [42.5, 0], [49.5, -2], [53, -9], [57, -3], [61, 1], [63.6, 2.5], [66, -0.4], [68.4, 0.2], [70.5, 2.2], [73, 1], [76, -2], [80, -6], [83.5, 4], [85.5, 6.5], [87, 3], [88.2, -9], [89.3, -27], [90.6, -36], [92.5, -35], [95, -34], [98, -36], [100.5, -36.5], [104, -36.5]], 0.9);
 const ROLL = glide([[0, -7], [8, 3], [12, -5], [18, 0], [25, 3], [30.8, 0], [42, 0], [49, -4], [53, 5], [60, -3], [67, 0], [76, 2], [80, -3], [85, 0], [104, 0]], 1.0);
 const HFOV = glide([[0, 66], [14, 70], [18, 68], [32, 62], [36, 54], [49, 54], [53, 56], [67, 60], [71, 60], [80, 66], [87, 62], [90, 52], [94, 44], [98, 45], [104, 45]], 1.0);
 const EXPOSURE = glide([[0, 0.8], [2, 1.0], [9, 1.0], [10.6, 1.1], [12, 0.85], [15, 0.85], [17, 0.95], [32, 1.0], [89, 1.0], [94, 1.36], [104, 1.52]], 0.4);
@@ -42,11 +42,11 @@ const EXPOSURE = glide([[0, 0.8], [2, 1.0], [9, 1.0], [10.6, 1.1], [12, 0.85], [
 const ALT = glide([[0, -33], [6, -20], [9, -7], [10.7, 0.1], [12.2, 2.1], [14.5, 4.6]], 0.6);
 const METERS_PER_UNIT = 5.8e7;
 export const NEBULA_UNIT = 6.7e16;
-const LOG_D = glide([[14.2, 9.572], [14.9, 9.68], [15.5, 9.98], [16.0, 10.50], [16.6, 11.8], [17.3, 14.4], [18, 16.08], [19, 16.35]], 0.25);
+const LOG_D = glide([[14.2, 9.572], [14.8, 9.70], [15.3, 9.97], [15.8, 10.42], [16.3, 11.10], [16.8, 12.35], [17.35, 14.35], [18, 16.08], [19, 16.35]], 0.28);
 const NEB_D = glide([[17, 0.17], [18, 0.20], [21, 0.40], [25, 0.80], [29, 1.18], [32, 1.72], [33.5, 4.2], [35.5, 14], [38, 22], [50, 30]], 0.7);
 const NEB_X = glide([[17, 0], [19, 0.02], [23, 0.20], [27, -0.10], [31, -0.16], [33.5, 0], [36, 0]], 0.9);
 const NEB_Y = glide([[17, 0], [18.6, -0.04], [21, -0.17], [25, -0.21], [29, -0.15], [32, -0.04], [33.6, 0], [36, 0]], 0.9);
-const FRONT = track([[15.25, 0.02], [15.7, 0.26], [16.2, 0.52], [16.8, 0.80], [17.6, 1.06], [18.6, 1.4], [20, 2.2], [21, 3.2]]);
+const FRONT = track([[15.3, 0.02], [15.9, 0.18], [16.5, 0.42], [17.2, 0.74], [18, 1.08], [19, 1.48], [20.2, 2.3], [21, 3.2]]);
 
 export const LENS_AZ = glide([[30, 66], [32, 50], [33.8, 33], [35.5, 22], [38.5, 9], [41.4, 1.0], [43, -0.5], [45, -7], [47.5, -25], [49.5, -44], [50.5, -52]], 0.8);
 const LENS_EL = glide([[30, 5], [35.5, 3], [39, 1.1], [42, -0.1], [45, -1], [49.5, -3]], 0.8);
@@ -58,14 +58,14 @@ const BEAM_S = glide([[48, 5], [49.5, 7], [51, 15], [53, 40], [56, 80]], 0.5);
 const BEAM_X = glide([[48.2, 0.02], [48.7, -0.24], [49.2, -0.52], [49.8, -0.60], [50.6, -0.42], [51.3, -0.14], [52, -0.30], [52.6, -0.50], [53.2, -0.52]], 0.3);
 const PULSE_S = track([[45, -60], [47.4, -9], [48.5, -0.2], [49.8, 4], [51, 24], [52.3, 75], [53.6, 170]]);
 
-const COM_D = glide([[49, 6.3], [51, 4.9], [52.4, 3.35], [53.5, 2.72], [57, 2.25], [59.4, 1.54], [61.5, 0.93], [64, 0.84], [66, 0.88], [68, 1.40], [70.5, 3.0]], 0.7);
-const COM_AZ = glide([[49, 46], [52.6, 46], [55, 46], [57.5, 46], [60, 59], [62.5, 55], [64.5, 54], [67, 46], [68.5, 56], [70.5, 74]], 0.7);
-const COM_EL = glide([[49, -12.9], [52.8, -12.9], [57, -7], [60, 0], [63, 1.5], [66, -1], [68, -7], [70.5, -14]], 0.7);
-const AIR_H = glide([[66, 5.62], [67, 5.5], [68.5, 4.78], [69.7, 4.12], [70.8, 3.55], [72.4, 2.95], [74.5, 2.56], [76.5, 2.18], [78, 1.66], [79.3, 1.20], [80.4, 0.985], [81.6, 0.80], [83.2, 0.60], [85, 0.44], [87, 0.36], [89, 0.34]], 0.6);
-const AIR_MARGIN = glide([[66, 1.0], [68.5, 0.5], [70, 2.0], [71.5, 4.2], [74, 5.0], [77, 4.0]], 0.7);
+const COM_D = glide([[49, 5.3], [50.2, 4.30], [51.2, 3.66], [52.4, 3.18], [53.5, 2.80], [57, 2.25], [59.4, 1.54], [61.5, 0.95], [64, 0.88], [65.8, 0.88], [67, 0.78], [68.2, 0.68], [69.4, 0.78], [71, 1.2]], 0.7);
+const COM_AZ = glide([[49, 122], [50.4, 116], [51.3, 90], [52.4, 58], [54, 48], [57.5, 46], [59.6, 56], [61, 53], [62.4, 45], [63.6, 28], [64.8, 5], [65.8, -14], [66.5, -14.5], [67.3, 2], [68.2, 32], [69.2, 64], [70.5, 90]], 0.55);
+const COM_EL = glide([[49, -14], [51, -13.5], [52.8, -12.9], [57, -7], [60, 0], [63, 1.0], [65.8, 2.4], [66.6, 1.8], [68, -4], [70.5, -12]], 0.6);
+const AIR_H = glide([[64, 5.85], [65.5, 5.62], [66.6, 5.36], [67.6, 5.02], [68.6, 4.62], [69.6, 4.13], [70.8, 3.55], [72.4, 2.95], [74.5, 2.56], [76.5, 2.18], [78, 1.66], [79.3, 1.20], [80.4, 0.985], [81.6, 0.80], [83.2, 0.62], [84.4, 0.47], [85.4, 0.24], [86.4, -0.10], [87.4, -0.42], [89, -0.6]], 0.5);
+const AIR_MARGIN = glide([[64, 11], [66, 10.5], [67.5, 8.5], [69, 5.5], [70.5, 4.0], [72, 4.4], [74, 5.0], [77, 4.0]], 0.7);
 const AIR_PSI = glide([[75, 7.4], [76.5, 4.4], [78, 1.55], [79.2, 0.50], [80.4, 0.20], [82, 0.105], [84, 0.045], [86, 0.018], [88.6, 0]], 0.5);
 const AIR_GAIN = glide([[66, 15], [71, 13], [75, 10], [77.5, 8.5], [79.5, 7.5], [81, 6.6], [85, 5.6], [88, 5.2]], 0.8);
-const ROOM_X = glide([[85, -28], [86.5, -27], [88, -23], [89.4, -17], [90.8, -8], [92.5, 0], [95, 9], [98, 14.5], [100.5, 17], [104, 17.5]], 0.8);
+const ROOM_X = glide([[85, -28], [86.5, -27], [88, -23], [89.4, -17], [90.8, -8], [92.5, 0], [95, 9], [98, 14.0], [100.5, 16.1], [104, 16.5]], 0.8);
 const ROOM_Y = glide([[85, 62], [86.5, 61], [88, 56], [89.4, 47], [90.8, 32], [92.5, 22], [95, 22], [98, 31], [100.5, 39], [104, 41.5]], 0.8);
 const ROOM_Z = glide([[84.5, -112], [85.5, -86], [86.5, -52], [87.4, -18], [88.4, 12], [89.4, 30], [90.8, 34], [92.5, 28], [95, 28], [98, 37], [100.5, 46], [104, 49]], 0.7);
 const ROOM_FOCUS = glide([[85, 90], [88, 80], [90, 62], [91.5, 45], [93, 36], [95, 36], [98, 48], [100.5, 58], [104, 60]], 0.6);
@@ -145,7 +145,7 @@ function pulseInStar(t, cam) {
 }
 
 const subOrbit = Array.from({ length: SUBLENSES }, (_, i) => ({
-  r: 0.62 + 0.95 * ((i * 0.61803) % 1), a: i * 2.39996, w: 0.030 * (i % 2 ? 1 : -1) * (1 + (i % 3) * 0.4),
+  r: i % 2 ? 1.30 + 0.32 * ((i * 0.61803) % 1) : 0.56 + 0.20 * ((i * 0.61803) % 1), a: i * 2.39996, w: 0.030 * (i % 2 ? 1 : -1) * (1 + (i % 3) * 0.4),
 }));
 
 export const DEFAULTS = {
@@ -176,7 +176,7 @@ export function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom:
   const s = {
     t, segment: segmentAt(t), phase: phaseIndexAt(t), F: b.F, R: b.R, U: b.U, tan,
     exposure: EXPOSURE(t), bloom: { tight: 0.10, veil: 0.05 }, vignette: 1, fade: smooth(0, 1.6, t) * (1 - smooth(103.2, 104, t)),
-    star: null, nebula: null, sky: null,
+    soft: 0.7 * smooth(85.6, 87.4, t), star: null, nebula: null, sky: null,
   };
 
   const film0 = basisFor(AZ(t), EL(t), ROLL(t));
@@ -191,7 +191,7 @@ export function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom:
     const alt = zoomed - STAR_R;
     s.star = {
       cam: cam.pos, inside: 1 - smooth(5, 12, alt), density: params.coreDensity * mix(1, 0.85, smooth(6, 10, t)),
-      gold: 1 - smooth(15.7, 16.7, t), corona: smooth(-1, 1.5, alt), gain: mix(1.0, 1.25, smooth(9, 11, t)) * mix(1, 5, smooth(15.2, 16.4, t)), pulse: 1 - smooth(16.2, 17.2, t),
+      gold: 1 - smooth(13.9, 16.0, t), corona: smooth(-1, 1.5, alt), gain: mix(1.0, 1.25, smooth(9, 11, t)) * mix(1, 5, smooth(15.2, 16.4, t)), pulse: 1 - smooth(16.2, 17.2, t),
       trail: p.pts, flashes: p.flashes, d: zoomed, point: mix(5, 60, smooth(16.1, 17.4, t)),
     };
   }
@@ -237,11 +237,11 @@ export function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom:
       sub: subOrbit.map((q) => { const a = q.a + q.w * (t - 40); return [q.r * thetaE * Math.cos(a), q.r * thetaE * Math.sin(a)]; }),
     },
     stars: t < 12 ? smooth(10.8, 12, t) * 0.55 : 1,
-    galaxies: smooth(34.4, 37, t) * (1 - smooth(52, 56, t) * 0.7),
+    galaxies: smooth(31.6, 34.6, t) * (1 - smooth(52, 56, t) * 0.7),
     host: { gain: 0, dir: toStar, size: 1 },
-    haze: smooth(32, 36, t) * mix(1, 0.35, smooth(50, 53, t)),
+    haze: smooth(32, 36, t) * mix(mix(1, 1.5, smooth(49.6, 50.8, t)), 0.35, smooth(51.6, 54.6, t)),
     nebula: null,
-    source: { dir: toStar, ang: starAng, power: t >= 32 && t < 54 ? starPower * mix(1, 1.25, smooth(33, 36, t)) : 0, spikes: 1 },
+    source: { dir: toStar, ang: starAng, power: t >= 32 && t < 54 ? starPower * mix(1, 1.25, smooth(33, 36, t)) : 0, spikes: 1 - smooth(32.4, 34.4, t) },
     sun: { dir: SUN, ang: 0.0046, power: 0, glow: 1 },
     gain: 1,
   };
@@ -251,9 +251,10 @@ export function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom:
     s.nebula.view = { F: toStar, R, U: cross(R, toStar), tan: [need, need] };
     s.sky.nebula = s.nebula.view;
     const size = 4.4 / Math.max(nebR, 1);
-    s.sky.host = { size, gain: 0.42 * smooth(32.4, 35.0, t), dir: norm(lin([1, toStar], [0.42 * size, R], [0.16 * size, s.nebula.view.U])) };
+    s.sky.host = { size, gain: 0.40 * smooth(31.4, 35.4, t), dir: norm(lin([1, toStar], [0.42 * size, R], [0.16 * size, s.nebula.view.U])) };
   }
   let pulseHead = null;
+  let lead = null;
   if (t > 43.5 && t < 54) {
     const pts = [];
     const near = BEAM_S(t) * along;
@@ -270,7 +271,7 @@ export function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom:
     }
     const head = ride;
     s.ride = ride;
-    const lit = smooth(43.5, 46.5, t) * (1 - smooth(52.15, 52.65, t));
+    const lit = smooth(43.5, 46.5, t) * (1 - smooth(51.6, 52.4, t));
     const tail = mix(6, BEAM_GAP(t) * 0.95, along);
     const qs = [];
     for (let i = 0; i < 64; i++) {
@@ -279,16 +280,24 @@ export function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom:
       qs.push(v * (v < 0 ? BEAM.before : BEAM.after));
       if (along > 0.01) qs.push(ride + v * 60);
     }
+    if (qs.length > 126) qs.length = 126;
+    qs.push(ride, ride + 1e-4 * tail);
     qs.sort((x, y) => x - y);
     for (const q of qs) {
       const p = lin([1, beamAt(q)], [-1, lensPos]);
       const lag = head - q;
-      const bead = lag >= 0 ? 0.35 * Math.exp(-lag / tail) + 0.65 * Math.exp(-lag / (tail * 0.22)) : Math.exp(-((lag / (tail * 0.02)) ** 2));
+      const bead = lag >= 0 ? 0.35 * Math.exp(-lag / tail) + 0.65 * Math.exp(-lag / (tail * 0.22)) : 0;
       const clear = smooth(0.15, 1.6, Math.hypot(...p));
-      pts.push([...p, clear * lit * (0.06 * smooth(-60, -30, q) * (1 - smooth(110, 160, q)) + 2.6 * bead)]);
+      pts.push([...p, clear * lit * ((lag > 0 ? 0.05 * smooth(-60, -30, q) * smooth(0, 6, lag) : 0) + 2.6 * bead)]);
     }
     const h = lin([1, beamAt(head)], [-1, lensPos]);
     pulseHead = [...h, 0.8 * smooth(43.5, 46, t) * smooth(0.15, 1.6, Math.hypot(...h))];
+    if (t > 51.5) {
+      const flat = (q) => { const p = lin([1, beamAt(q)], [-1, lensPos]); const z = Math.max(1e-3, dot(p, film0.F)); return [dot(p, film0.R) / z / tan[0], dot(p, film0.U) / z / tan[1]]; };
+      const [x, y] = flat(head);
+      const [x1, y1] = flat(head - 0.25 * Math.hypot(...h));
+      lead = { x, y, dx: x1 - x, dy: y1 - y };
+    }
     s.thread = { points: pts, color: [1.0, 0.93, 0.82], width: 0.012 };
   }
   if (t > 49.6 && t < 72) {
@@ -300,12 +309,13 @@ export function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom:
     const w = params.windAngle * RAD;
     s.comet = {
       cam, d: r, sun: SUN, trail, ion: lin([-Math.cos(w), SUN], [Math.sin(w), trail]), beta: params.dustBeta,
-      tails: smooth(5.2, 3.2, Math.log10(r)), jets: 1, spin: 0.5 + t * 0.045, gain: smooth(49.8, 51.2, t) * (1 - smooth(70.6, 71.8, t)),
-      glint: 60 * smooth(50.2, 51.6, t) * smooth(2.4, 3.6, Math.log10(r)), grains: smooth(60, 14, r) * (1 - smooth(67.1, 67.9, t)), focus: clamp(r * 0.9, 2.2, 5),
+      tails: smooth(5.6, 4.0, Math.log10(r)), veil: mix(1, 0.07, smooth(63.2, 65.4, t)), jets: 1, spin: 0.5 + t * 0.045, gain: smooth(49.6, 50.9, t) * (1 - smooth(70.4, 71.4, t)),
+      glint: 60 * smooth(49.8, 51.0, t) * smooth(2.4, 3.6, Math.log10(r)), grains: smooth(60, 14, r) * mix(1, 0.3, smooth(62.8, 65.0, t)) * (1 - smooth(67.4, 69.8, t)), focus: clamp(r * 0.9, 2.2, 5),
     };
     s.sky.sun.power = 40 * smooth(53, 56, t);
+    s.sky.sun.seen = t > 63 ? sunSeen(cam, 0.5 + t * 0.045) : 1;
   }
-  if (t > 66.4) {
+  if (t > 64.5) {
     const h = 10 ** AIR_H(t);
     const D = PLANET + h;
     const free = 90 - Math.asin(PLANET / D) / RAD - AIR_MARGIN(t);
@@ -316,11 +326,11 @@ export function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom:
     const cam = [out[0] * D, h * Math.cos(psi) - PLANET * drop, out[2] * D];
     const sun = params.sunElevation === SUN_EL ? SUN : dirAzEl(SUN_AZ, params.sunElevation);
     s.air = {
-      visible: true, cam, h, psi, sun, ahead: heading, turbidity: params.turbidity, gain: AIR_GAIN(t), cloud: smooth(1.9, 1.45, AIR_H(t)), disc: smooth(67, 69, t), cirrus: smooth(2.3, 1.7, AIR_H(t)),
+      visible: true, cam, h, psi, sun, ahead: heading, turbidity: params.turbidity, gain: AIR_GAIN(t), cloud: smooth(1.9, 1.45, AIR_H(t)), disc: smooth(66.9, 68.6, t) * (s.sky.sun.seen ?? 1), cirrus: smooth(2.3, 1.7, AIR_H(t)),
       fog: 0.55 * Math.exp(-(((h - 9.6) / 0.55) ** 2)), cover: 0, spikes: 1 - smooth(2.0, 1.4, AIR_H(t)), localSun: params.sunElevation - psi / RAD,
     };
-    s.sky.sun.power *= 1 - smooth(66.6, 67.4, t);
-    s.sky.stars *= (1 - smooth(2.3, 1.5, AIR_H(t))) * (1 - 0.72 * smooth(66.8, 68.6, t));
+    s.sky.sun.power *= 1 - smooth(66.9, 68.6, t);
+    s.sky.stars *= (1 - smooth(2.3, 1.5, AIR_H(t))) * (1 - 0.72 * smooth(65.8, 68.6, t));
   }
   if (t > 84.4) {
     const b0 = bench({ glass: params.glass, incidence: params.incidence, apex: params.apex, sunAz: SUN_AZ, sunEl: Math.max(2.5, params.sunElevation), designEl: SUN_EL });
@@ -342,9 +352,15 @@ export function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom:
   }
   let beam = null;
   if (s.room && t > 84.85) {
-    const { ray, dir } = s.room.bench;
+    const { ray, dir, land, nPhoton } = s.room.bench;
     const hit = ray.points[1];
+    const inside = ray.points.slice(1);
+    const path = ray.transmitted ? [...inside, land] : inside;
+    const legs = path.slice(1).map((p, i) => Math.hypot(...lin([1, p], [-1, path[i]])));
     beam = (d) => lin([1, hit], [-d, dir], [-1, s.room.cam]);
+    beam.n = nPhoton;
+    beam.air = ray.transmitted ? legs[legs.length - 1] : 0;
+    beam.glass = legs.reduce((x, y) => x + y, 0) - beam.air;
     beam.seen = (d) => {
       const at = lin([1, hit], [-d, dir]);
       const c = s.room.cam;
@@ -352,28 +368,66 @@ export function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom:
       const f = (SHUTTER_Z - c[2]) / (at[2] - c[2]);
       const x = c[0] + f * (at[0] - c[0]);
       const y = c[1] + f * (at[1] - c[1]);
-      return Math.max(0.05, smooth(SHUTTER_TOP - 1.5, SHUTTER_TOP + 1.5, y), 1 - smooth(SLIT * 0.8, SLIT * 1.8, Math.abs(x - s.room.bench.slitX)));
+      return Math.max(0.3, smooth(SHUTTER_TOP - 1.5, SHUTTER_TOP + 1.5, y), 1 - smooth(SLIT * 0.8, SLIT * 1.8, Math.abs(x - s.room.bench.slitX)));
     };
-    beam.fan = s.room.bench.fan.filter((q) => q.dir);
-    beam.after = (q, x) => lin([1, [q.e[0], hit[1], q.e[1]]], [Math.min(x, (hit[1] - 0.5) / Math.max(1e-3, -q.dir[1])), q.dir], [-1, s.room.cam]);
+    beam.after = (d) => {
+      if (d <= 0) return beam(-d);
+      let k = 0;
+      let left = d;
+      while (k < legs.length - 1 && left > legs[k]) left -= legs[k++];
+      const f = legs[k] > 0 ? Math.min(1, left / legs[k]) : 1;
+      return lin([1 - f, path[k]], [f, path[k + 1]], [-1, s.room.cam]);
+    };
   }
-  let beamHead = pulseHead && t < 52.42 ? pulseHead : null;
+  let beamHead = pulseHead && t >= 46 && t < 51.6 ? pulseHead : null;
   if (t < 14.2 && s.star) {
     const p = lin([1, s.star.trail[0]], [-1, s.star.cam]);
     beamHead = [...p, 0.75 * smooth(0.3, 1.4, t) * Math.exp(-Math.max(0, Math.hypot(...p) - 6) * 0.05)];
   }
+  let star = null;
+  if (t >= 14 && t < 36) {
+    const from = t < 17 ? starCamera(t).pos : nebAt;
+    const away = norm(lin([-1, from]));
+    const z = Math.max(0.05, dot(away, film0.F));
+    const size = t < 17.4 ? STAR_R / Math.max(STAR_R * 1.0001, starCamera(t).d) : 0;
+    star = { x: dot(away, film0.R) / z / tan[0], y: dot(away, film0.U) / z / tan[1], edge: Math.tan(Math.asin(Math.min(0.999, size))) * 0.96 };
+  }
+  const starAt = (q) => norm(lin([1, SOURCE_BASIS.F], [-NEB_X(q), SOURCE_BASIS.R], [-NEB_Y(q), SOURCE_BASIS.U]));
   const image = (q) => {
     const from = lin([-LENS_D(q), dirAzEl(SOURCE_AZ + LENS_AZ(q) + params.lensShift, LENS_EL(q))]);
     const mass = norm(lin([-1, from]));
-    const star = norm(lin([1, SOURCE_BASIS.F], [-NEB_X(q), SOURCE_BASIS.R], [-NEB_Y(q), SOURCE_BASIS.U]));
+    const star = starAt(q);
     const across = lin([1, star], [-dot(star, mass), mass]);
     const beta = Math.atan2(Math.hypot(...across), dot(star, mass));
-    const [outer] = imagePositions(beta, Math.sqrt(lensLength / LENS_D(q)) * smooth(31.4, 33.2, q));
-    return norm(lin([1, s.sky.lens.dir], [Math.cos(outer) - 1, mass], [Math.sin(outer), norm(across)]));
+    const ringAt = Math.sqrt(lensLength / LENS_D(q)) * smooth(31.4, 33.2, q);
+    const [outer] = imagePositions(beta, ringAt);
+    const ahead = mix(0.38, 1, smooth(33, 38.4, q)) * (1 - smooth(39.2, 41.3, q));
+    const reach = mix(outer, ringAt * 1.02, ahead);
+    return norm(lin([1, s.sky.lens.dir], [Math.cos(reach) - 1, mass], [Math.sin(reach), norm(across)]));
   };
-  s.photon = photonAt(t, { ...film0, tan, image: t >= 32 && t < 46.2 ? image : null, beam, beamHead });
+  image.star = starAt;
+  s.photon = photonAt(t, { ...film0, tan, image: t >= 32 && t < 46.2 ? image : null, beam, beamHead, lead, star, handoff: t > 43.5 && t < 46 ? pulseHead : null });
   s.scale = scaleAt(t, s, rig);
   return s;
+}
+
+function sunSeen(cam, turn) {
+  const c = Math.cos(turn);
+  const w = Math.sin(turn);
+  const local = (v) => {
+    const q = [c * v[0] - w * v[2], v[1], w * v[0] + c * v[2]];
+    return [0.92 * q[0] + 0.39 * q[1], -0.39 * q[0] + 0.92 * q[1], q[2]];
+  };
+  const o = local(cam);
+  const d = local(SUN);
+  let clear = 9;
+  for (let x = 0; x < 16; x += 0.12) {
+    const p = o.map((v, k) => v + d[k] * x);
+    const a = (Math.hypot((p[0] + 0.48) / 0.98, (p[1] + 0.06) / 0.70, p[2] / 0.80) - 1) * 0.72;
+    const e = (Math.hypot((p[0] - 0.74) / 0.62, (p[1] - 0.22) / 0.54, (p[2] - 0.10) / 0.56) - 1) * 0.54;
+    clear = Math.min(clear, a, e);
+  }
+  return smooth(-0.02, 0.12, clear);
 }
 
 function seesWindow(cam, b, tan) {

@@ -63,6 +63,7 @@ uniform float uDustNorm;
 uniform float uTail;
 uniform float uGain;
 uniform float uTails;
+uniform float uVeil;
 uniform float uSpin;
 uniform float uJets;
 uniform float uFlashAt;
@@ -117,9 +118,19 @@ float dustDensity(vec3 p) {
   float m = texture(uDustMap, vec2(u, v)).r * uDustNorm;
   float edge = smoothstep(0.0, 0.03, v) * smoothstep(1.0, 0.9, v) * smoothstep(1.0, 0.70, u);
   float stria = n3(vec3(u * 3.1 + v * 0.9, v * 0.55, 0.37)).r * 0.6 + n3(vec3(u * 9.0 + v * 3.0, v * 1.3, 0.71)).a * 0.4;
-  m *= 0.45 + 1.1 * smoothstep(0.30, 0.72, stria);
-  float near = smoothstep(1.5, 60.0, r);
-  return m * edge * g * near * (0.35 + 0.65 * near) / (2.0 * u * max(r, 4.0));
+  float fine = n3(vec3(u * 1.7 + 0.2, v * 5.5 + u * 1.4, 0.53)).a * 0.6 + n3(vec3(u * 3.9, v * 13.0 + u * 2.6, 0.19)).r * 0.4;
+  float close = 1.0 - smoothstep(60.0, 320.0, r);
+  m *= (0.45 + 1.1 * smoothstep(0.30, 0.72, stria)) * mix(1.0, 0.35 + 1.5 * smoothstep(0.38, 0.62, fine), 0.35 + 0.65 * close);
+  float near = smoothstep(1.0, 26.0, r);
+  return m * edge * g * near * (0.07 + 0.93 * smoothstep(5.0, 110.0, r)) / (2.0 * u * max(r, 4.0));
+}
+
+float threads(float c, float along, float seed) {
+  c += (n3(vec3(c * 0.31, along, seed)).r - 0.5) * 0.30;
+  float wide = 1.0 - abs(n3(vec3(c * 0.83, along * 0.8, seed + 0.31)).r - 0.5) * 6.0;
+  float slim = 1.0 - abs(n3(vec3(c * 2.30, along * 1.4, seed + 0.57)).r - 0.5) * 6.0;
+  float body = n3(vec3(c * 0.47, along * 0.5, seed + 0.73)).r;
+  return (0.20 + 0.9 * smoothstep(0.34, 0.66, body)) * (0.55 + 1.5 * pow(max(wide, 0.0), 3.0) + 1.1 * pow(max(slim, 0.0), 3.0));
 }
 
 void main() {
@@ -209,7 +220,7 @@ void main() {
     float acc = 0.0;
     float wide = 1.4 + 0.050 * max(xI, 0.0);
     float span = wide * 2.6 / sqrt(max(den, 0.02));
-    const int KI = 12;
+    const int KI = 18;
     for (int i = 0; i < KI; i++) {
       float t = tI + (float(i) + dn - 0.5 * float(KI)) / (0.5 * float(KI)) * span;
       if (t < 0.0 || t > tHit) continue;
@@ -223,30 +234,43 @@ void main() {
       if (rr > 7.0) continue;
       vec2 cq = q / w;
       float strands = n3(vec3(cq * 0.36, x * 0.0014 - uTime * 0.016)).r * 0.55 + n3(vec3(cq * 1.05, x * 0.0038 - uTime * 0.034 + 0.4)).a * 0.45;
-      float ray_ = pow(smoothstep(0.42, 0.72, strands), 1.6);
+      float thin = 1.0 - abs(n3(vec3(cq * 2.7, x * 0.0052 - uTime * 0.040 + 0.2)).r - 0.5) * 9.0;
+      float ray_ = pow(smoothstep(0.42, 0.72, strands), 1.6) + 0.85 * pow(max(thin, 0.0), 2.0) * smoothstep(0.36, 0.60, strands);
       float knots = 0.7 + 0.6 * n3(vec3(0.2, 0.5, x * 0.006 - uTime * 0.045)).r;
-      acc += exp(-rr * 1.5) * (0.10 + 1.7 * ray_) * knots / (w * (1.0 + 0.010 * max(x, 0.0))) * (0.16 * smoothstep(-1.5, 4.0, x) + 0.84 * smoothstep(3.0, 70.0, x)) * (1.0 - smoothstep(uTail * 0.7, uTail * 1.4, x)) * exp(-max(x, 0.0) / (uTail * 0.75));
+      acc += exp(-rr * 1.5) * (0.10 + 1.7 * ray_) * knots / (w * (1.0 + 0.010 * max(x, 0.0))) * (0.30 * smoothstep(-1.0, 3.0, x) + 0.70 * smoothstep(2.0, 40.0, x)) * (1.0 - smoothstep(uTail * 0.7, uTail * 1.4, x)) * exp(-max(x, 0.0) / (uTail * 0.75));
     }
     float dtI = 2.0 * span / float(KI);
-    col += vec3(0.10, 0.70, 1.0) * acc * dtI * 0.34 * uTails;
+    float across = dot(ro, cross(axis, rd)) / sqrt(max(den, 1e-4)) / (1.3 + 0.046 * max(xI, 0.0));
+    acc *= mix(1.0, threads(across, xI * 0.0016 - uTime * 0.013, 0.13) * (1.0 - 0.85 * smoothstep(0.9, 1.7, abs(across))), smoothstep(0.02, 0.2, den)) * (tHit < 1e8 ? 0.25 : 1.0);
+    col += vec3(0.10, 0.70, 1.0) * acc * dtI * 0.34 * uTails * uVeil;
 
     vec3 nrm = cross(uSunDir, uTrailDir);
     float zo = dot(ro, nrm), zd = dot(rd, nrm);
-    float tp = abs(zd) > 1e-4 ? -zo / zd : 0.0;
-    vec3 hit = ro + rd * tp;
-    float rp = tp > 0.0 ? length(hit) : dist;
-    float slab = (1.2 + 0.18 * min(rp, uTail)) / max(abs(zd), 0.05);
-    float ta = max(0.0, tp - slab), tb = min(tHit, max(tp + slab, 0.0));
-    if (tp <= 0.0) { ta = 0.0; tb = min(tHit, dist + slab); }
-    const int KD = 22;
     float sum = 0.0;
-    float dt = (tb - ta) / float(KD);
-    if (dt > 0.0) for (int i = 0; i < KD; i++) {
-      vec3 p = ro + rd * (ta + (float(i) + dn) * dt);
-      sum += dustDensity(p);
+    if (dist < 48.0) {
+      const int KN = 30;
+      float reach = min(tHit, 620.0);
+      for (int i = 0; i < KN; i++) {
+        float x0 = float(i) / float(KN), x1 = float(i + 1) / float(KN);
+        float ta = reach * x0 * x0, tb = reach * x1 * x1;
+        sum += dustDensity(ro + rd * mix(ta, tb, dn)) * (tb - ta);
+      }
+    } else {
+      float tp = abs(zd) > 1e-4 ? -zo / zd : 0.0;
+      float rp = tp > 0.0 ? length(ro + rd * tp) : dist;
+      float slab = (1.2 + 0.18 * min(rp, uTail)) / max(abs(zd), 0.05);
+      float ta = max(0.0, tp - slab), tb = min(tHit, max(tp + slab, 0.0));
+      if (tp <= 0.0) { ta = 0.0; tb = min(tHit, dist + slab); }
+      const int KD = 22;
+      float dt = (tb - ta) / float(KD);
+      if (dt > 0.0) for (int i = 0; i < KD; i++) sum += dustDensity(ro + rd * (ta + (float(i) + dn) * dt)) * dt;
     }
-    float lum = sum * dt * hgB * uTails;
-    col += mix(vec3(1.0, 0.60, 0.24), vec3(1.0, 0.84, 0.60), smoothstep(0.02, 0.6, lum)) * lum * 1.9;
+    vec3 away = normalize(-uSunDir + rd * dot(uSunDir, rd));
+    float turn = atan(dot(cp, cross(rd, away)), dot(cp, away));
+    float streams = threads(turn * 2.6, log(1.0 + b) * 0.11 - uTime * 0.006, 0.41);
+    sum *= mix(1.0, 0.22 + 1.45 * streams, (1.0 - smoothstep(60.0, 260.0, dist)) * smoothstep(0.4, 3.0, b) * smoothstep(0.12, 0.6, 1.0 - dot(uSunDir, rd) * dot(uSunDir, rd)));
+    float lum = 1.0 - exp(-sum * hgB * uTails * uVeil * 1.15);
+    col += mix(vec3(1.0, 0.58, 0.22), vec3(1.0, 0.76, 0.46), smoothstep(0.05, 0.9, lum)) * lum * 1.45;
   }
 
   if (uJets > 0.0 && dist < 120.0 && b < 9.0) {
@@ -319,7 +343,7 @@ void main() {
   vec3 p = position * uBox + drift * uTime - uCam;
   p = mod(p + uBox * 0.5, uBox) - uBox * 0.5;
   float z = length(p);
-  float edge = smoothstep(uBox * 0.5, uBox * 0.34, z) * smoothstep(0.45, 1.3, z);
+  float edge = smoothstep(uBox * 0.5, uBox * 0.34, z) * smoothstep(0.65, 1.9, z);
   vec3 dir = p / z;
   float mu = dot(dir, uSunDir);
   float hg = 0.4 + 2.4 / pow(1.0 + 0.55 - 1.483 * mu, 1.5) * 0.45;
@@ -378,7 +402,7 @@ export class CometWorld {
     this.uniforms = {
       ...shared, uCam: { value: new T.Vector3() }, uSunDir: { value: new T.Vector3() }, uTrailDir: { value: new T.Vector3() }, uIon: { value: new T.Vector3() },
       uSteps: { value: 44 }, uDustMap: { value: this.map.texture }, uDustNorm: { value: 1 }, uTail: { value: TAIL_LENGTH }, uGain: { value: 1 },
-      uTails: { value: 1 }, uSpin: { value: 0 }, uJets: { value: 1 }, uFlashAt: { value: 0 },
+      uTails: { value: 1 }, uVeil: { value: 1 }, uSpin: { value: 0 }, uJets: { value: 1 }, uFlashAt: { value: 0 },
     };
     this.material = pass(FRAG, this.uniforms, { blend: 'over' });
 
@@ -426,6 +450,7 @@ export class CometWorld {
     u.uSteps.value = quality.comet;
     u.uGain.value = s.gain;
     u.uTails.value = s.tails;
+    u.uVeil.value = s.veil;
     u.uSpin.value = s.spin;
     u.uJets.value = s.jets;
     u.uFlashAt.value = s.glint;

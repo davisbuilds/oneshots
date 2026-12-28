@@ -49,7 +49,7 @@ void main() {
   float gas = wall * (0.10 + 1.55 * cloud) * (1.0 - 0.80 * open);
   float cavity = 1.0 - smoothstep(-0.22, 0.02, s);
   gas += cavity * 0.13 * smoothstep(0.05, 0.40, r) * (0.35 + 1.3 * cloud);
-  float veil = smoothstep(0.02, 0.30, s) * smoothstep(0.47, 0.64, n3(p * 0.42 + warp * 0.9 + 0.6).r + 0.12 * (fil2 - 0.5));
+  float veil = smoothstep(0.02, 0.30, s) * exp(-max(s - 0.12, 0.0) / 0.42) * smoothstep(0.47, 0.64, n3(p * 0.42 + warp * 0.9 + 0.6).r + 0.12 * (fil2 - 0.5));
   float dust = veil * 1.15 * (1.0 - 0.9 * open) + wall * smoothstep(0.03, 0.2, s) * smoothstep(0.50, 0.72, fil2 * 0.6 + fil * 0.4) * 0.9 * (1.0 - 0.9 * open);
 
   float a1, a2, a3, a4, a5, a6;
@@ -65,8 +65,10 @@ void main() {
   float evap = smoothstep(0.17, 0.0, f) * 0.22;
   dust = max(dust, solid * 13.0);
   gas = gas * (1.0 - solid * 0.9) + skin * 2.1 + evap;
-  float ragged = r + (n3(dir * 0.62 + 0.19).r - 0.5) * 1.75 + (n3(dir * 0.21 + 0.6).a - 0.5) * 0.9 + (fil2 - 0.5) * 0.5;
-  float edge = smoothstep(B, B * 0.90, r) * smoothstep(B * 0.94, B * 0.52, ragged);
+  float lobe = smoothstep(0.34, 0.66, n3(dir * 0.17 + 0.37).r * 0.65 + n3(dir * 0.44 + 0.11).a * 0.35);
+  float outer = mix(0.92, 1.62, lobe) + (n3(dir * 0.9 + 0.19).r - 0.5) * 0.5;
+  float ragged = r + (fil - 0.5) * 0.9 + (fil2 - 0.5) * 0.7;
+  float edge = smoothstep(B, B * 0.86, r) * smoothstep(outer, outer * 0.52, ragged);
   o = vec4(gas * edge, dust * edge, 1.0, solid * edge);
 }`;
 

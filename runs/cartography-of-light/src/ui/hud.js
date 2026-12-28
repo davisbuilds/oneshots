@@ -1,9 +1,11 @@
-import { PHASES, TRANSITIONS, DURATION, phaseIndexAt } from '../timeline.js';
+import { PHASES, TRANSITIONS, DURATION, phaseIndexAt, segmentAt } from '../timeline.js';
 import { LOG_SCALE, DEFAULTS, SUN_EL } from '../director.js';
 import { telemetry, sup, length } from '../telemetry.js';
 import { GLASS } from '../physics/prism.js';
 import { Diagram } from './diagram.js';
 import { clamp } from '../physics/constants.js';
+
+const MARKER_ROW = 24;
 
 const CONTROLS = {
   core: [['coreDensity', 'Plasma density', 0.4, 2.5, 0.01, (v) => `${v.toFixed(2)} ×`]],
@@ -83,7 +85,7 @@ export class Hud {
     this.scaleText = el('span', 'scale');
     this.sound = el('button', 'plain');
     this.sound.addEventListener('click', () => this.app.toggleSound());
-    this.hint = el('span', 'hint', 'Space: pause and take the camera. Drag: look. Scroll: move. 1–6: phase. H: hide.');
+    this.hint = el('span', 'hint');
     this.perf = el('span', 'perf');
     bar.append(this.play, this.clock, this.scaleText, this.hint, this.perf, this.sound);
     this.scrub = el('canvas', 'scrub');
@@ -97,15 +99,25 @@ export class Hud {
 
     const seek = (e) => {
       const r = this.scrub.getBoundingClientRect();
-      this.app.seek(clamp((e.clientX - r.left - this.pad) / (r.width - this.pad - 12), 0, 1) * DURATION);
+      this.app.seek(this.timeAt(e.clientX - r.left, r.width));
     };
     this.pad = 46;
+    this.scrub.addEventListener('pointerdown', (e) => {
+      const r = this.scrub.getBoundingClientRect();
+      if (e.clientY - r.top <= r.height - MARKER_ROW) return;
+      e.stopImmediatePropagation();
+      this.app.seek(segmentAt(this.timeAt(e.clientX - r.left, r.width)).start + 0.01);
+    });
     this.scrub.addEventListener('pointerdown', (e) => { this.scrub.setPointerCapture(e.pointerId); this.dragging = true; this.app.beginScrub(); seek(e); });
-    this.scrub.addEventListener('pointermove', (e) => { this.hover = e.offsetX; if (this.dragging) seek(e); });
+    this.scrub.addEventListener('pointermove', (e) => { this.hover = e.offsetX; this.scrub.style.cursor = e.offsetY > this.scrub.clientHeight - MARKER_ROW ? 'pointer' : ''; if (this.dragging) seek(e); });
     this.scrub.addEventListener('pointerleave', () => { this.hover = null; });
     const end = () => { if (this.dragging) { this.dragging = false; this.app.endScrub(); } };
     this.scrub.addEventListener('pointerup', end);
     this.scrub.addEventListener('pointercancel', end);
+  }
+
+  timeAt(x, width) {
+    return clamp((x - this.pad) / (width - this.pad - 12), 0, 1) * DURATION;
   }
 
   mount(id) {
@@ -178,7 +190,11 @@ export class Hud {
       if (c.group) for (const b of c.group.children) b.setAttribute('aria-checked', String(b.dataset.value === params[key]));
       else {
         if (document.activeElement !== c.input || Number(c.input.value) !== params[key]) c.input.value = params[key];
-        c.input.style.setProperty('--f', `${((params[key] - c.a) / (c.b - c.a)) * 100}%`);
+        const at = (v) => ((v - c.a) / (c.b - c.a)) * 100;
+        const from = c.a < 0 ? at(0) : 0;
+        const to = at(params[key]);
+        c.input.style.setProperty('--a', `${Math.min(from, to)}%`);
+        c.input.style.setProperty('--f', `${Math.max(from, to)}%`);
         c.out.textContent = c.show(params[key]);
       }
     }
@@ -236,15 +252,21 @@ export class Hud {
       const short = ['Core', 'Nebula', 'Lens', 'Comet', 'Atmosphere', 'Prism'][i];
       g.fillText(w > 620 ? `${p.numeral}  ${short}` : p.numeral, m, h - 5);
     });
-    TRANSITIONS.forEach((q) => {
+    TRANSITIONS.forEach((q, i) => {
       const m = X((q.start + q.end) / 2);
-      g.fillStyle = 'rgba(244,236,220,0.7)';
+      g.fillStyle = segmentAt(state.t) === q ? '#efc074' : 'rgba(244,236,220,0.76)';
+      if (w > 620) g.fillText(`T${i + 1}`, m, h - 5);
       g.beginPath(); g.moveTo(m, base - 3.5); g.lineTo(m + 3.5, base); g.lineTo(m, base + 3.5); g.lineTo(m - 3.5, base); g.fill();
     });
     if (this.hover != null && !this.dragging) {
-      const t = clamp((this.hover - this.pad) / (w - this.pad - 12), 0, 1) * DURATION;
+      const t = this.timeAt(this.hover, w);
       g.strokeStyle = 'rgba(244,236,220,0.4)';
       g.beginPath(); g.moveTo(X(t), top - 6); g.lineTo(X(t), base); g.stroke();
+      const name = `${segmentAt(t).name}, ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+      g.textAlign = X(t) > w - 190 ? 'right' : 'left';
+      g.font = '12.5px "IBM Plex Sans Condensed", sans-serif';
+      g.fillStyle = '#fff6e2';
+      g.fillText(name, X(t) + (g.textAlign === 'right' ? -7 : 7), top + 4);
     }
     const y = Y(LOG_SCALE(state.t));
     g.strokeStyle = 'rgba(239,192,116,0.7)';
@@ -256,12 +278,14 @@ export class Hud {
     c.setAttribute('aria-valuetext', `${length(10 ** state.scale)}, ${PHASES[active].name}`);
     const mm = String(Math.floor(state.t / 60)).padStart(1, '0');
     this.clock.textContent = `${mm}:${(state.t % 60).toFixed(1).padStart(4, '0')}`;
-    this.scaleText.innerHTML = `Field of view 10<sup>${state.scale.toFixed(1).replace('-', '−')}</sup> m`;
+    this.scaleText.innerHTML = `Scale 10<sup>${state.scale.toFixed(1).replace('-', '−')}</sup> m`;
   }
 
   status({ playing, sound, perf }) {
     this.play.textContent = playing ? 'Pause' : 'Play';
     this.sound.textContent = sound;
+    const hint = playing ? 'Space: pause and take the camera.  1–6: phases.  Shift 1–5: transitions.  H: hide.' : 'Drag: look around.  Scroll: move.  Space: resume.  1–6: phases.  Shift 1–5: transitions.  H: hide.';
+    if (this.hint.textContent !== hint) this.hint.textContent = hint;
     if (perf) this.perf.textContent = perf;
   }
 }

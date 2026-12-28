@@ -162,3 +162,62 @@ export class Spark {
     u.uPure.value = s.pure ?? 0;
   }
 }
+
+const GRAIN_FRAG = `
+out vec4 o;
+uniform float uSize;
+uniform float uTurn;
+uniform float uLit;
+uniform float uPower;
+void main() {
+  vec2 q = (gl_PointCoord - 0.5) * 2.0;
+  q.y = -q.y;
+  float tilt = 0.62 + 0.30 * sin(uTurn * 0.7);
+  float c = cos(uTurn * 0.35), s = sin(uTurn * 0.35);
+  q = mat2(c, -s, s, c) * q;
+  q.y /= tilt;
+  float a = atan(q.y, q.x), r = length(q);
+  float side = PI / 3.0;
+  float k = floor(a / side);
+  float mid = (k + 0.5) * side;
+  float edge = r * cos(a - mid) / cos(side * 0.5);
+  float aa = 3.0 / uSize;
+  float inside = 1.0 - smoothstep(0.62 - aa, 0.62 + aa, edge);
+  float inner = 1.0 - smoothstep(0.34 - aa, 0.34 + aa, edge);
+  float facet = 0.30 + 0.70 * pow(0.5 + 0.5 * cos(mid - 2.1 + uTurn * 0.22), 3.0);
+  float rim = smoothstep(0.62 - 3.5 * aa, 0.62 - aa, edge) * inside;
+  float spoke = exp(-abs(r * sin(a - k * side)) * uSize * 0.22) * inside * (1.0 - inner);
+  vec3 ice = mix(vec3(0.46, 0.66, 0.86) * facet, vec3(0.62, 0.80, 0.95) * 0.42, inner);
+  vec3 col = ice * inside + vec3(1.0, 0.97, 0.92) * (rim * 0.7 + spoke * 0.35);
+  col += vec3(1.0, 0.96, 0.88) * exp(-r * r * 5.0) * uLit * 0.55;
+  float cover = inside * 0.86 * uPower;
+  o = vec4(col * (0.22 + uLit) * uPower, 1.0 - cover);
+}`;
+
+export class IceGrain {
+  constructor(shared) {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(3), 3));
+    this.uniforms = {
+      uViewProj: { value: new T.Matrix4() }, uHead: { value: new T.Vector3() }, uJit: shared.uJit, uSize: { value: 40 }, uTurn: { value: 0 }, uLit: { value: 0 }, uPower: { value: 1 },
+    };
+    const m = new T.RawShaderMaterial({
+      glslVersion: T.GLSL3, vertexShader: SPARK_VERT, fragmentShader: HEAD + GRAIN_FRAG, uniforms: this.uniforms, depthTest: false, depthWrite: false,
+      blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.SrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
+    });
+    const points = new T.Points(g, m);
+    points.frustumCulled = false;
+    this.scene = new T.Scene();
+    this.scene.add(points);
+  }
+
+  update(s, viewProj, height) {
+    const u = this.uniforms;
+    u.uViewProj.value.copy(viewProj);
+    u.uHead.value.set(s.at[0], s.at[1], s.at[2]);
+    u.uSize.value = (s.size * 2 * height) / 804;
+    u.uTurn.value = s.turn;
+    u.uLit.value = s.lit;
+    u.uPower.value = s.power;
+  }
+}

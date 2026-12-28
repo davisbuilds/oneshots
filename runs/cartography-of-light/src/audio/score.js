@@ -239,7 +239,7 @@ export function renderScore({ sampleRate: SR, duration, cues }) {
     noise(t, t + 0.12, () => 2600 + 180 * i, () => 1.6, (x) => 0.05 * g / 0.105 * hit(t, 0.001, 0.02)(x), { pan: () => clamp(pan, -0.8, 0.8), wet: 0.6 });
   });
 
-  const turns = { ice: [['D4', 'A4', 'E5', 'A5'], 0.2], cloud: [['D4', 'F#4', 'B4', 'F#5'], 0.15], glass: [['D4', 'A4', 'D5', 'A5'], 0] };
+  const turns = { ice: [['D4', 'A4', 'E5', 'A5'], 0.2], cloud: [['D4', 'F#4', 'B4', 'F#5'], 0.15], glass: [['D4', 'A4', 'D5', 'A5'], 0], page: [['D5', 'F#5', 'A5', 'D6'], 0.25] };
   cues.events.forEach(({ id, t }) => {
     const [notes, pan] = turns[id];
     const f = n(notes[0]);

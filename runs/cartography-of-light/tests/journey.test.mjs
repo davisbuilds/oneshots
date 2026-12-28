@@ -54,7 +54,7 @@ test('state is a pure function of time', () => {
 
 test('the bench ray obeys the analytic prism deviation law', () => {
   const b = bench({ glass: 'N-SF11', incidence: 0, apex: 60, sunAz: -22, sunEl: 7, designEl: 7 });
-  const n = skewIndex(sellmeier('N-SF11', 587.5618), 7 * RAD);
+  const n = skewIndex(sellmeier('N-SF11', b.photonNm), 7 * RAD);
   const i1 = b.incidenceDeg * RAD;
   const r1 = Math.asin(Math.sin(i1) / n);
   const i2 = Math.asin(n * Math.sin(60 * RAD - r1));
@@ -82,9 +82,10 @@ test('telemetry reads every phase from live state', () => {
     d.rows.forEach((r) => assert.ok(!/NaN|undefined/.test(r.value), `${p.id}: ${r.label} = ${r.value}`));
   }
   assert.equal(seen.size, 6);
-  const lens = direct(42);
-  const heavy = telemetry(lens, { ...DEFAULTS, lensMass: 2 }, {});
-  assert.notDeepEqual(heavy.rows, telemetry(lens, DEFAULTS, {}).rows);
+  const ringRow = (params) => telemetry(direct(42, { params }), params, {}).rows[0];
+  const [light, heavy] = [ringRow(DEFAULTS), ringRow({ ...DEFAULTS, lensMass: 2 })];
+  assert.match(light.label, /Einstein radius/);
+  assert.ok(Math.abs(parseFloat(heavy.value) / parseFloat(light.value) - Math.SQRT2) < 0.02);
 });
 
 test('the score is deterministic, stereo, unclipped and never silent', () => {
@@ -147,4 +148,48 @@ test('photon: stays inside the picture from the photosphere to the last cloud', 
     if (!p || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) lost.push(t.toFixed(1));
   }
   assert.deepEqual(lost, []);
+});
+
+test('the photon leaves the glass as one 500.7 nm ray and ends on the page', () => {
+  const landed = direct(DURATION - 1.2);
+  const { bench } = landed.room;
+  assert.equal(bench.photonNm, 500.7);
+  assert.ok(bench.land[1] > 0.2 && bench.land[1] < 0.6);
+  const flight = [0, 1, 2].map((k) => bench.land[k] - bench.ray.points.at(-1)[k]);
+  const along = Math.hypot(...flight);
+  flight.forEach((v, k) => assert.ok(Math.abs(v / along - bench.ray.dir[k]) < 1e-6));
+  const world = landed.photon.head.map((v, k) => v + landed.room.cam[k]);
+  world.forEach((v, k) => assert.ok(Math.abs(v - bench.land[k]) < 1e-6));
+  assert.equal(landed.photon.split, undefined);
+});
+
+test('the photon stays on screen from the glass to the closing card', () => {
+  for (let t = 91.6; t < 103; t += 0.1) {
+    const s = direct(t);
+    const z = dot(s.photon.head, s.F);
+    assert.ok(z > 0, `behind the camera at ${t.toFixed(1)}`);
+    const x = dot(s.photon.head, s.R) / z / s.tan[0];
+    const y = dot(s.photon.head, s.U) / z / s.tan[1];
+    assert.ok(Math.abs(x) < 0.94 && Math.abs(y) < 0.94, `${t.toFixed(1)} at ${x.toFixed(2)}, ${y.toFixed(2)}`);
+  }
+});
+
+test('the comet is in frame a second before the camera reaches it', () => {
+  const s = direct(51.7);
+  const to = s.comet.cam.map((v) => -v);
+  const z = dot(to, s.F);
+  assert.ok(z > 0 && Math.abs(dot(to, s.R) / z / s.tan[0]) < 0.95);
+  assert.ok(s.comet.gain > 0.5);
+});
+
+test('Sun, comet and Earth share the frame on the way to the limb', () => {
+  const inside = (s, v) => { const z = dot(v, s.F); return z > 0 && Math.abs(dot(v, s.R) / z / s.tan[0]) < 1 && Math.abs(dot(v, s.U) / z / s.tan[1]) < 1; };
+  let shared = 0;
+  for (let t = 65.5; t < 68.5; t += 0.1) {
+    const s = direct(t);
+    if (!s.air) continue;
+    const earth = [-s.air.cam[0], -6360 - s.air.cam[1], -s.air.cam[2]];
+    if (inside(s, s.sky.sun.dir) && inside(s, s.comet.cam.map((v) => -v)) && inside(s, earth)) shared += 0.1;
+  }
+  assert.ok(shared > 0.8, `${shared.toFixed(1)} s`);
 });

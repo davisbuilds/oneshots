@@ -32,11 +32,13 @@ uniform float uWeight;
 uniform float uPrevWeight;
 void main() {
   vec2 uv = vNdc * 0.5 + 0.5;
-  vec3 c = vec3(0.0);
-  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
-    float k = (x == 0 ? 2.0 : 1.0) * (y == 0 ? 2.0 : 1.0) / 16.0;
-    c += k * texture(uPrev, uv + vec2(x, y) * uTexel).rgb;
+  vec3 c = texture(uPrev, uv).rgb * 4.0;
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 0.785398163;
+    c += 2.0 * texture(uPrev, uv + vec2(cos(a), sin(a)) * uTexel).rgb;
+    c += texture(uPrev, uv + vec2(cos(a + 0.3927), sin(a + 0.3927)) * 2.0 * uTexel).rgb;
   }
+  c /= 28.0;
   o = vec4(texture(uSrc, uv).rgb * uWeight + c * uPrevWeight, 1.0);
 }`;
 
@@ -120,12 +122,16 @@ out vec4 o;
 uniform sampler2D uPrev;
 uniform sampler2D uCur;
 uniform float uMix;
+uniform float uSoft;
+float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 fold(vec3 c) { return c / (1.0 + uSoft * lum(c)); }
+vec3 unfold(vec3 c) { return c / max(1e-3, 1.0 - uSoft * lum(c)); }
 void main() {
   vec2 uv = vNdc * 0.5 + 0.5;
   vec3 c = max(texture(uCur, uv).rgb, vec3(0.0));
   if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
   c = min(c, vec3(6000.0));
-  o = vec4(uMix >= 1.0 ? c : mix(texture(uPrev, uv).rgb, c, uMix), 1.0);
+  o = vec4(uMix >= 1.0 ? c : unfold(mix(fold(texture(uPrev, uv).rgb), fold(c), uMix)), 1.0);
 }`;
 
 const RESOLVE = `
@@ -169,7 +175,7 @@ export class Post {
     this.screen = screen;
     this.down = pass(DOWN, { uSrc: { value: null }, uTexel: { value: new T.Vector2() }, uFirst: { value: 0 } });
     this.up = pass(UP, { uSrc: { value: null }, uPrev: { value: null }, uTexel: { value: new T.Vector2() }, uWeight: { value: 1 }, uPrevWeight: { value: 1 } });
-    this.accumulate = pass(ACCUM, { uPrev: { value: null }, uCur: { value: null }, uMix: { value: 1 } });
+    this.accumulate = pass(ACCUM, { uPrev: { value: null }, uCur: { value: null }, uMix: { value: 1 }, uSoft: { value: 0 } });
     this.blend = pass(RESOLVE, {
       uPrev: { value: null }, uCur: { value: null }, uTexel: { value: new T.Vector2() }, uToPrev: { value: new T.Matrix3() },
       uTan: { value: new T.Vector2() }, uPrevTan: { value: new T.Vector2() }, uKeep: { value: 0 },
@@ -199,11 +205,12 @@ export class Post {
     this.h = h;
   }
 
-  add(source, n) {
+  add(source, n, soft = 0) {
     const u = this.accumulate.uniforms;
     u.uPrev.value = this.accum[0].texture;
     u.uCur.value = source.texture;
     u.uMix.value = 1 / n;
+    u.uSoft.value = soft;
     this.screen.draw(this.accumulate, this.accum[1]);
     this.accum.reverse();
   }

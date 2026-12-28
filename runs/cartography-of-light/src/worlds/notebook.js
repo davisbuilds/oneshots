@@ -153,7 +153,13 @@ export function drawNotebook(sunAz, sunEl) {
   for (let k = 0; k < 7; k++) line(816, 246 - k * 1.4, 902, 214 - k * 9, 1.3, `${ink}${0.62 - k * 0.05})`, 0.8);
   line(816, 250, 912, 268, 1.8, `${ink}0.75)`);
   line(816, 253, 910, 276, 1.0, `${ink}0.5)`);
-  route([846, 300], [900, 1100], -0.03);
+  const { land } = bench({ glass: 'N-SF11', incidence: 0, apex: 60, sunAz, sunEl, designEl: sunEl });
+  const end = worldToPage(land[0], land[2]);
+  route([838, 392], [end[0] - 3, end[1] - 24], -0.05);
+  route([end[0] + 3, end[1] + 24], [912, 1112], -0.05);
+  circle(end[0], end[1], 17, 2.2, `${ink}0.75)`);
+  text('500.7 nm', end[0] - 34, end[1] - 150, 30, { align: 'right', style: `${sepia}0.9)` });
+  line(end[0] - 60, end[1] - 138, end[0] - 14, end[1] - 24, 1.3, `${sepia}0.7)`);
 
   circle(900, 1330, 190, 2.4, `${ink}0.8)`, Math.PI * 1.22, Math.PI * 1.78);
   circle(900, 1330, 202, 1.1, `${ink}0.45)`, Math.PI * 1.21, Math.PI * 1.79);
@@ -165,8 +171,8 @@ export function drawNotebook(sunAz, sunEl) {
   stops.forEach((s, i) => {
     const below = i < 4 ? 92 : i === 4 ? 58 : 60;
     const x = s.x + (i === 5 ? 0 : i === 4 ? -6 : 0);
-    text(s.name, x, s.y + below, 38, { align: 'center' });
-    text(s.scale, x, s.y + below + 34, 30, { align: 'center', style: `${sepia}0.85)` });
+    text(s.name, x, s.y + below, 40, { align: 'center' });
+    text(s.scale, x, s.y + below + 40, 37, { align: 'center', style: `${sepia}0.95)` });
   });
 
   rich([['θ', 50], ['2', 28, -18, 3], ['=  4GM', 50, 0, 14], ['/ c', 50, 0, 6], ['2', 28, -18, 3], ['·  D', 50, 0, 12], ['ls', 28, 13, 2], ['/ D', 50, 0, 8], ['l', 28, 13, 2], ['D', 50, 0, 6], ['s', 28, 13, 2]], 92, 1126);

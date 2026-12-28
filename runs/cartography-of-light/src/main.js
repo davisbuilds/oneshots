@@ -9,7 +9,7 @@ import { Titles } from './ui/titles.js';
 import { Player } from './audio/player.js';
 import { clamp, mix } from './physics/constants.js';
 
-const { DURATION, PHASES } = timeline;
+const { DURATION, PHASES, TRANSITIONS } = timeline;
 const canvas = document.getElementById('view');
 const query = new URLSearchParams(location.search);
 const film = query.has('film');
@@ -144,6 +144,7 @@ function observatory(engine, titles) {
     else if (e.key === 'm' || e.key === 'M') app.toggleSound();
     else if (e.key === 'r' || e.key === 'R') { goal.yaw = 0; goal.pitch = 0; goal.zoom = 1; wake(); }
     else if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
+    else if (e.shiftKey && /^Digit[1-5]$/.test(e.code) && started) app.seek(TRANSITIONS[Number(e.code.slice(5)) - 1].start + 0.01);
     else if (/^[1-6]$/.test(e.key) && started) app.seek(PHASES[Number(e.key) - 1].start + 0.01);
     else if (!slider && e.key === 'ArrowRight') app.seek(t + (e.shiftKey ? 0.1 : 1));
     else if (!slider && e.key === 'ArrowLeft') app.seek(t - (e.shiftKey ? 0.1 : 1));
@@ -202,8 +203,8 @@ function observatory(engine, titles) {
       hud.update(engine.state, engine.params, probe, false);
       hud.status({
         playing,
-        sound: !sound ? 'Sound off' : player.state === 'rendering' ? 'Composing…' : 'Sound on',
-        perf: still ? `still, ${Math.min(64, engine.count)} samples` : `${(1000 / pacer.frame()).toFixed(0)} fps, ${Math.round(pacer.scale * 100)} %`,
+        sound: `Sound: ${!sound ? 'off' : player.state === 'rendering' ? 'composing…' : 'on'}`,
+        perf: still ? engine.count < 64 ? 'refining still' : 'still, full quality' : `${(1000 / pacer.frame()).toFixed(0)} fps, ${Math.round(pacer.scale * 100)} %`,
       });
     }
     app.frame = (app.frame ?? 0) + 1;

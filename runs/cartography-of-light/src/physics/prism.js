@@ -157,7 +157,9 @@ export function tracePrism(origin, dir, planes, n, maxBounces = 6) {
   let d = refract(dir, normal, 1 / n);
   const points = [origin, p];
   const planesHit = [enter.plane];
-  let throughput = f.T;
+  let ts = 1 - f.Rs;
+  let tp = 1 - f.Rp;
+  let blind = f.T;
   for (let i = 0; i < maxBounces; i++) {
     const hit = intersectConvex(p, d, planes, true);
     if (!hit) break;
@@ -168,8 +170,11 @@ export function tracePrism(origin, dir, planes, n, maxBounces = 6) {
     const g = fresnel(dot(d, nOut), n, 1);
     const out = refract(d, scale(nOut, -1), n);
     if (out && g.T > 0.05) {
-      return { points, planesHit, transmitted: true, internalReflections: i, throughput: throughput * g.T, dir: normalize(out) };
+      return { points, planesHit, transmitted: true, internalReflections: i, throughput: (ts * (1 - g.Rs) + tp * (1 - g.Rp)) / 2, unpolarisedThroughput: blind * g.T, dir: normalize(out) };
     }
+    ts *= g.Rs;
+    tp *= g.Rp;
+    blind *= g.R;
     d = reflect(d, nOut);
   }
   return { points, planesHit, transmitted: false, internalReflections: maxBounces, throughput: 0, dir: d };

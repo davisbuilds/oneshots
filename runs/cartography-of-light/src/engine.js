@@ -1,7 +1,7 @@
 import { Screen, target } from './gl/passes.js';
 import { bakeNoise } from './gl/noise.js';
 import { Post } from './gl/post.js';
-import { Thread, Spark } from './gl/thread.js';
+import { Thread, Spark, IceGrain } from './gl/thread.js';
 import { StarWorld } from './worlds/star.js';
 import { NebulaWorld } from './worlds/nebula.js';
 import { SkyWorld } from './worlds/sky.js';
@@ -76,6 +76,7 @@ export class Engine {
     this.thread = new Thread(this.shared);
     this.trail = new Thread(this.shared);
     this.spark = new Spark(this.shared);
+    this.ice = new IceGrain(this.shared);
   }
 
   resize(width, height, scale = 1) {
@@ -186,6 +187,10 @@ export class Engine {
   }
 
   drawPhoton(p) {
+    if (p.grain) {
+      this.ice.update(p.grain, this.viewProj, this.h);
+      this.drawScene(this.ice.scene, this.hdr);
+    }
     const size = Math.hypot(p.head[0], p.head[1], p.head[2]);
     if (p.points.length > 1 && p.power > 0.002) {
       const points = p.points.map(([x, y, z, g]) => [x, y, z, g * p.power * 2.4]);
@@ -194,7 +199,6 @@ export class Engine {
     }
     this.spark.update(p, this.viewProj, this.h);
     this.drawScene(this.spark.scene, this.hdr);
-    p.split?.forEach((q) => this.drawPhoton(q));
   }
 
   drawComet(s) {
@@ -266,7 +270,7 @@ export class Engine {
       const st = this.sample(t + dt, progressive ? this.count : i, progressive ? 0 : frame * 7);
       if (i === samples >> 1 || !state) state = st;
       this.count += 1;
-      this.post.add(this.hdr, this.count);
+      this.post.add(this.hdr, this.count, st.soft);
     }
     this.present(state, frame, dest);
     return state;

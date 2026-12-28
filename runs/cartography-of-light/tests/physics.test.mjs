@@ -227,6 +227,27 @@ test('prism: refraction conserves n sin(theta) and the Fresnel terms conserve en
   near(prism.fresnel(Math.cos(brewster), 1, 1.5168).Rp, 0, 1e-12);
 });
 
+test('two refractions carry each polarisation separately', () => {
+  const planes = prism.prismPlanes({ apexDeg: 60, side: 5.6, height: 6.6, bevel: 0.15, yaw: 0 }).planes;
+  const n = 1.8;
+  const side = planes[1].n;
+  const tilt = 60 * RAD;
+  const across = [-side[2], 0, side[0]];
+  const run = (sign) => [0, 1, 2].map((k) => -Math.cos(tilt) * side[k] + sign * Math.sin(tilt) * across[k]);
+  const hits = [1, -1].map((s) => {
+    const dir = run(s);
+    const at = [0, 1, 2].map((k) => side[k] * planes[1].d - dir[k] * 20);
+    return prism.tracePrism([at[0], 3, at[2]], dir, planes, n);
+  }).filter((r) => r.transmitted && r.internalReflections === 0);
+  assert.ok(hits.length > 0);
+  for (const r of hits) {
+    const seen = r.points.slice(1, -1).length;
+    assert.equal(seen, 1);
+    assert.ok(r.throughput >= r.unpolarisedThroughput - 1e-12);
+    assert.ok(r.throughput < 1);
+  }
+});
+
 test('prism: the traced ray reaches minimum deviation at the symmetric incidence', () => {
   const n = prism.sellmeier('N-BK7', 587.56);
   const apexDeg = 60;

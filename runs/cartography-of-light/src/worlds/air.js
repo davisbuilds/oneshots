@@ -338,11 +338,12 @@ vec3 groundColor(vec3 p, vec3 d, float t) {
   vec3 wn = normalize(n + sw * (w1 * 0.22 * r1 + w2 * 0.26 * r2 + w3 * 0.30 * r3) + uAhead * (w2 * 0.16 * r2 + w3 * 0.24 * r3));
   float nh = max(dot(wn, hv), 0.0);
   float wind = 0.45 + 1.1 * n3(M2 * q * 0.006).r;
-  float m2 = 0.011 * wind;
+  float graze = max(dot(n, -d), 0.0);
+  float m2 = 0.011 * wind * mix(0.22, 1.0, smoothstep(0.02, 0.40, graze));
   float tan2 = (1.0 - nh * nh) / max(nh * nh, 1e-4);
   float D = exp(-tan2 / m2) / (PI * m2 * pow(max(nh, 1e-3), 4.0));
   float F = 0.02 + 0.98 * pow(1.0 - max(dot(hv, -d), 0.0), 5.0);
-  L += (1.0 - land) * sun * smoothstep(-0.02, 0.05, mu) * D * F * 0.25 * mix(0.35, 1.0, cloudShadow(q));
+  L += (1.0 - land) * sun * smoothstep(-0.02, 0.05, mu) * D * F * 0.25 * mix(0.35, 1.0, cloudShadow(q)) * mix(1.0, smoothstep(0.03, 0.26, graze), smoothstep(60.0, 400.0, t));
   float night = smoothstep(0.02, -0.12, mu);
   if (night > 0.0 && land > 0.0) {
     float c = smoothstep(0.62, 0.86, n3(n * 21.0).a) * smoothstep(0.55, 0.9, n3(n * 160.0).r);
@@ -351,10 +352,32 @@ vec3 groundColor(vec3 p, vec3 d, float t) {
   return L;
 }
 
+vec3 swirl(vec3 n, vec3 c, float size, float turn, out float r) {
+  r = length(n - c) / size;
+  float a = turn * exp(-r * 1.15);
+  return n * cos(a) + cross(c, n) * sin(a) + c * dot(c, n) * (1.0 - cos(a));
+}
+float weather(vec3 n) {
+  vec3 side = normalize(vec3(-uAhead.z, 0.0, uAhead.x));
+  float r1, r2;
+  vec3 m = swirl(n, normalize(vec3(0.0, 1.0, 0.0) + uAhead * 0.115 + side * 0.105), 0.060, 5.2, r1);
+  m = swirl(m, normalize(vec3(0.0, 1.0, 0.0) + uAhead * 0.30 - side * 0.30), 0.120, -4.4, r2);
+  vec3 w = n3(m * 0.62 + 0.31).rga - 0.5;
+  float broad = n3(m * 0.95 + w * 0.55 + 0.7).a;
+  float f = n3(m * 2.3 + w * 1.1 + 0.12).r;
+  float front = max(0.0, 1.0 - abs(f - 0.5) * 7.5);
+  float wisps = n3(m * 6.5 + w * 2.0).a;
+  float curd = n3(m * 21.0 + w * 5.0 + wisps * 0.4).r;
+  float eye = exp(-r1 * r1 * 2.2) + 0.8 * exp(-r2 * r2 * 2.2);
+  return smoothstep(0.36, 0.66, broad) * (0.34 + 0.62 * wisps) + front * (0.16 + 0.50 * wisps) + 0.34 * eye + (curd - 0.5) * 0.62 - 0.9 * exp(-r1 * r1 * 260.0);
+}
+
 vec4 deck(vec3 p, vec3 d, float t, float foot) {
   vec3 q = p + d * t;
   vec3 n = upAt(q);
   float mu = dot(n, uSun);
+  float orbit = smoothstep(90.0, 420.0, altitude(p));
+  float sys = orbit > 0.0 ? weather(n) : 0.0;
   float near = smoothstep(8.0, 1.0, foot);
   float mid = smoothstep(30.0, 5.0, foot);
   vec3 cv = coverage(q);
@@ -363,11 +386,12 @@ vec4 deck(vec3 p, vec3 d, float t, float foot) {
   float e = mix(0.42, n3(M1 * wq * 0.021).g, mid);
   float e2 = mix(0.5, n3(M3 * wq * 0.077 + e).b, near);
   float detail = (e - 0.42) * 0.30 + (e2 - 0.5) * 0.13;
-  float body = base + detail;
-  float dens = smoothstep(0.435, 0.60, body);
+  float body = mix(base + detail, 0.365 + 0.33 * sys + detail * 0.45, orbit * 0.88);
+  float dens = smoothstep(mix(0.435, 0.455, orbit), mix(0.60, 0.70, orbit), body);
   vec3 toward = normalize(uSun - n * mu);
   vec3 qs = wq + toward * mix(30.0, 9.0, mid);
   float ahead = dot(coverage(q + toward * 24.0), vec3(0.36, 0.40, 0.24)) + mix(0.0, (n3(M1 * qs * 0.021).g - 0.42) * 0.30, mid) + (e2 - 0.5) * 0.05 * near;
+  ahead = mix(ahead, 0.365 + 0.33 * weather(normalize(n + toward * 0.0045)), orbit * 0.88);
   float self = clamp(0.62 + (body - ahead) * 5.0, 0.10, 1.35);
   vec3 sun = sunT(5.0, mu);
   float cb = dot(d, uSun);
@@ -388,7 +412,7 @@ void main() {
   float wide = max(0.0048, uPix);
   vec2 sp = vec2(dot(rd - uSun * cs, uR), dot(rd - uSun * cs, uU));
   float spike = glare(sp, 0.036) * uSpikes;
-  vec3 sunDisc = cs > 0.0 ? vec3(1.0, 0.95, 0.88) * uSunDisc * (60.0 * smoothstep(wide + uPix, wide - uPix, off) + 5.0 * exp(-off * off / 0.00012) + 0.8 * exp(-off / 0.0075) + 0.012 * exp(-off / 0.045) + 0.30 * spike) : vec3(0.0);
+  vec3 sunDisc = cs > 0.0 ? vec3(1.0, 0.95, 0.88) * uSunDisc * (60.0 * smoothstep(wide + uPix, wide - uPix, off) + 5.0 * exp(-off * off / 0.00007) + 0.7 * exp(-off / 0.0060) + 0.012 * exp(-off / 0.045) + 0.30 * spike) : vec3(0.0);
   if (top.y <= 0.0 || top.x > 1e8) { o = vec4(sunDisc * uGain, 1.0); return; }
   float t0 = max(0.0, top.x);
   vec2 g = sphere(ro, rd, 0.0);

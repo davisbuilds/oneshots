@@ -13,6 +13,9 @@ export const OPENING = { x0: -62, x1: 10, y0: 1.2, y1: 104 };
 export const SLIT = 0.7;
 export const NOTE = { x: 25.5, z: -0.6, yaw: -2.2 * RAD, halfW: 15, halfD: 10.5 };
 export const FAN = 24;
+export const PHOTON_NM = 500.7;
+const PHOTON_RIDE = 0.52;
+const PAGE_Y = 0.39;
 const DESIGN_YAW = 31.6;
 
 export function sunVector(azDeg, elDeg) {
@@ -68,17 +71,20 @@ export function bench({ glass, incidence, apex, sunAz, sunEl, designEl }) {
     const w = Math.abs((b[0] - a[0]) * -d[1] + (b[1] - a[1]) * d[0]) / 0.92 / 2;
     return { nm: q.nm, n, lit: centre.throughput * (beamHalf / Math.max(w, 0.05)), e, d, half: Math.max(w, 0.05), rgb, dir: centre.dir };
   });
-  const nD = sellmeier(glass, 587.5618);
-  const nEff = skewIndex(nD, sunEl * RAD);
+  const nPhoton = sellmeier(glass, PHOTON_NM);
+  const nEff = skewIndex(nPhoton, sunEl * RAD);
   const entry = prism.planes.slice(0, 3).map((p) => -(p.n[0] * flat[0] + p.n[2] * flat[1]));
-  const ray = tracePrism(mid, dir, prism.planes, nD);
+  const ray = tracePrism(originAt(0, PRISM.height * PHOTON_RIDE), dir, prism.planes, nPhoton);
+  const exit = ray.points[ray.points.length - 1];
+  const drop = ray.transmitted && ray.dir[1] < -1e-3 ? (PAGE_Y - exit[1]) / ray.dir[1] : 0;
+  const land = exit.map((v, k) => v + ray.dir[k] * Math.min(Math.max(drop, 0), 60));
   const incidenceDeg = Math.acos(Math.min(1, Math.max(-1, ray.planesHit ? entry[ray.planesHit[0]] ?? 0 : 0))) / RAD;
   const deg = (r) => (r === null ? null : r / RAD);
   const bend = ray.transmitted ? Math.acos(Math.min(1, Math.max(-1, (ray.dir[0] * dir[0] + ray.dir[2] * dir[2]) / (Math.hypot(ray.dir[0], ray.dir[2]) * Math.hypot(dir[0], dir[2]))))) : null;
   const wide = dispersionFan({ material: glass, prism, origin: mid, dir, count: 32 });
   const result = {
     prism, sun, dir, flat, perp, tanEl, through, beamHalf, slitX, fan, silhouette: [Math.min(...spans), Math.max(...spans)],
-    nD, nEff, incidenceDeg, deviationDeg: deg(bend), minimumDeviationDeg: deg(minimumDeviation(nEff, apex)),
+    nPhoton, photonNm: PHOTON_NM, land, nEff, incidenceDeg, deviationDeg: deg(bend), minimumDeviationDeg: deg(minimumDeviation(nEff, apex)),
     dispersionDeg: angularDispersion(wide) / RAD, transmitted: fan.some((f) => f.lit > 0), internal: ray.internalReflections ?? 0, throughput: ray.throughput, ray,
     glass, apex, key,
   };

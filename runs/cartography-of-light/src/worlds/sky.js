@@ -125,6 +125,10 @@ vec3 host(vec3 d, vec4 g, vec4 s, float foot) {
 
 vec3 background(vec3 d, float foot) {
   vec3 c = starfield(d, max(foot, uPix * 0.72), uPix * 0.72) * uStars;
+  if (uHaze > 1.02) {
+    float plane = exp(-pow(dot(d, normalize(vec3(0.32, 0.88, -0.18))) * 3.2, 2.0));
+    if (plane > 0.02) c += (starfield(d.zxy, max(foot, uPix * 0.72), uPix * 0.72) + starfield(d.yzx, max(foot, uPix * 0.72), uPix * 0.72)) * plane * min(1.0, (uHaze - 1.0) * 2.0);
+  }
   if (uHaze > 0.0) {
     vec4 h = n3(d * 0.45 + 0.21);
     vec4 h2 = n3(d * 1.3 + h.xyz * 0.4);

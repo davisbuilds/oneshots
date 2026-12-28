@@ -58,3 +58,32 @@ Found while fixing: thin bright filaments on the clouds were a marching bug. Aft
 - Same model, flags and CLI. Started 12:46:25, 169 s, 21 turns. It saw five eight-frame strips, ten native-resolution crops, the closing frame and four interface screenshots.
 - Prompt: `critique/round2-prompt.md`. Full reply: `critique/round2-response.md`.
 - Transition scores: 6, 5, 5, 4, 6. Crops: 4.5 to 8. Interface: 6.5.
+
+What it found, and what changed (`snapshots/03-round2-before-*`, `snapshots/04-round2-after-*`):
+
+| Finding | Change |
+| --- | --- |
+| The photon splits into a rainbow at the glass, which one photon cannot do | It leaves the prism as a single 500.7 nm ray, blue-green, and ends on the notebook page at its own wavelength. The spectrum belongs to the sunbeam. The page's drawn itinerary passes through the landing point, computed from the same trace. |
+| Comet to Earth is a cut in disguise (4 of 10) | The nucleus eclipses the Sun, slides off it, and Earth's crescent grows from a point in the same frame. A test requires Sun, comet and Earth to share the frame for more than 0.8 s. |
+| The photon sits on the star in the pull-back to the lens | It flies from the star to the ring's edge along a straight line. Its trail points back at the star. |
+| Comet pops in late, tails are smooth bands | In frame from the fourth of eight strip frames, tails rooted in the coma, thin ion streamers and dust striae |
+| Boxy nebula, flecked Earth, square halo round the Sun | Lobed outer edge, frontal cloud systems and a tapered glint, a round bloom kernel |
+| No descent before the desk | The camera drops below the cloud base to the sea before the window appears |
+| Stepped edges on prism, window and page | Highlight-weighted sample averaging, exact intersection with the page block, a paper fold in place of a black gutter |
+| Fresnel loss ignores polarisation | s and p are carried separately through both faces, with a test |
+| Raw markup, duplicate rows and an ambiguous sound label in the interface | Fixed, with labelled markers for all phases and transitions that jump to their start |
+
+### 13:10 to 13:13 — Round 2, second look
+
+The same prompt was sent again with new pictures (`critique/round2b-prompt.md`: one sentence differs, stating the photon's wavelength and where it ends). Started 13:10:09, 186 s, 21 turns. Reply: `critique/round2b-response.md`. Transition scores: 7, 6, 5, 6, 7.
+
+Changed after it: rounder granules with soft lanes, a star-rich galactic plane and an earlier comet between lens and comet, solid panels under the interface, a brighter and longer landing on the page, "Scale" in place of "Field of view", galaxies present earlier in the pull-back, ion streamers dimmed over the nucleus.
+
+Declined, with reasons:
+
+- **Handwriting on the page.** The typeset plate is deliberate.
+- **Empty wood in the upper third of the last frame.** The closing title sits there. The critic had been given a frame without it.
+- **Trail rotation in the breakout and downbeam.** The path is fixed in space and the camera turns. Tests cover its continuity.
+- **Lens strength, lens mass, one scattering per cloud, an X-ray photon in the core.** All true. They are the film's licences, and the README and the interface say so.
+- **69.9° minimum deviation.** Right for a beam that slopes 7°, as the critic worked out. The row now says so.
+- **Stars beside the Sun, orange and teal, shared four-point flare.** Taste.

@@ -3,7 +3,6 @@ import { henyeyGreenstein, extinctionRatio, extinctionMagnitudes, LINES } from '
 import { imagePositions, totalMagnification } from './physics/lens.js';
 import { grainFromBeta, tailSeparation, netAcceleration } from './physics/comet.js';
 import { airmass, opticalDepthToSpace, rayleighRatio, miePhase } from './physics/atmosphere.js';
-import { sellmeier } from './physics/prism.js';
 import { bandName, wavelengthRgb } from './physics/spectrum.js';
 import { AU, LIGHT_YEAR, RAD, clamp, mix } from './physics/constants.js';
 import { smooth } from './timeline.js';
@@ -87,9 +86,8 @@ export function telemetry(state, params, probe = {}) {
     out.equation = 'I = I₀ e^−τ ,  p(θ) ∝ (1 − g²) / (1 + g² − 2g cos θ)^³ᐟ²';
     row('Sight-line optical depth τ', r2(tau));
     row('Extinction A', r2(extinctionMagnitudes(tau)), 'mag');
-    row('Reddening A(486) / A(656)', r2(extinctionRatio(LINES.hBeta, params.extinctionRv) / extinctionRatio(LINES.hAlpha, params.extinctionRv)));
+    row('Reddening 486 : 656 nm', r2(extinctionRatio(LINES.hBeta, params.extinctionRv) / extinctionRatio(LINES.hAlpha, params.extinctionRv)));
     row('Phase function p(θ)', r2(henyeyGreenstein(-c, params.scatteringG)));
-    row('Asymmetry g', r2(params.scatteringG));
     row('Lines in view', 'Hα 656, [O III] 501', 'nm');
   } else if (id === 'lens') {
     const L = state.sky.lens;
@@ -102,7 +100,7 @@ export function telemetry(state, params, probe = {}) {
     row('Image positions θ₊, θ₋', `${r2(deg(plus), 1)}°, ${r2(deg(minus), 1)}°`);
     row('Total magnification μ', u < 0.004 ? '> 250' : r2(totalMagnification(u)));
     row('Deflection α̂ at the ring', `${r2(deg(L.length / (L.thetaE * L.dist)))}°`);
-    row('Lens mass', `${r2(params.lensMass)} × reference`);
+    out.note = 'The lens is drawn far stronger than any known one, so that its ring is wide enough to see.';
   } else if (id === 'comet') {
     const beta = params.dustBeta;
     out.equation = 'β = F_rad / F_grav = 0.57 Q / ρa';
@@ -121,7 +119,7 @@ export function telemetry(state, params, probe = {}) {
     const cs = dot(state.F, state.air?.sun ?? [0, 1, 0]);
     out.equation = 'σ_R ∝ λ⁻⁴ ,  I = I₀ e^−τ(λ)';
     row('Altitude', length(h * 1e3));
-    row('Sun elevation below camera', `${r2(el, 1)}°`);
+    row('Sun elevation at the ground', `${r2(el, 1)}°`);
     row('Air mass at sea level', el > -0.5 ? r2(airmass(el), 1) : 'night side');
     row('τ to the Sun, 440 / 680 nm', tau ? (Number.isFinite(tau[0]) ? `${r2(tau[2])} / ${r2(tau[0])}` : 'eclipsed') : 'vacuum');
     row('Same at sea level', el > 0 ? `${r2(ground[2])} / ${r2(ground[0])}` : 'night side');
@@ -132,11 +130,11 @@ export function telemetry(state, params, probe = {}) {
     out.equation = 'n₁ sin θ₁ = n₂ sin θ₂ ,  n² = 1 + Σ Bλ² / (λ² − C)';
     if (b) {
       row('Glass', b.glass);
-      row('n, 440 / 588 / 656', [440, 587.56, 656.27].map((w) => r2(sellmeier(b.glass, w), 4)).join(' / '));
+      row('Index at 500.7 nm', r2(b.nPhoton, 4));
       row('Incidence θ₁', `${r2(b.incidenceDeg, 1)}°`);
       if (b.transmitted) {
         row('Deviation δ', `${r2(b.deviationDeg, 1)}°`);
-        row('Minimum deviation', `${r2(b.minimumDeviationDeg, 1)}°`);
+        row('Minimum at this slope', `${r2(b.minimumDeviationDeg, 1)}°`);
         row('Dispersion Δθ, visible', `${r2(b.dispersionDeg)}°`);
         row('Fresnel transmission', `${(b.throughput * 100).toFixed(0)} %`);
       } else {
