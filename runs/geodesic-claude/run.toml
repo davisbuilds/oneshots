@@ -19,6 +19,7 @@ reasoning = "xhigh"
 [run]
 brief = "brief.md"
 human_turns = 2                   # the brief, and one steer during the work (both in brief.md)
+wall_clock_minutes = 577          # 04:04 to 13:41 UTC, including 228 min rendering the film on a CPU
 log = "process/PROGRESS.md"
 snapshots = "process/snapshots"
 
