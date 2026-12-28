@@ -10392,6 +10392,8 @@ class Observatory {
     const a = this.free.spin;
     if (!this.ownTemperature) p.diskTemperature = temperature * (1 - 0.55 * a ** 6);
     p.diskOpacity = (p.r ?? 0) < 20 ? 40 : 16;
+    p.diskGain = BASE_SHOT.diskGain;
+    p.diskDim = 1;
     const goal = { ...p, r: p.r ?? Math.max(3.05, photonOrbitRadius(a, true) * 1.03) };
     this.motion = 'hover';
     this.flow = true;
@@ -10540,8 +10542,18 @@ class Observatory {
     free('temperature', (v) => {
       this.free.diskTemperature = v;
       this.ownTemperature = true;
+      if (this.free.diskGain < BASE_SHOT.diskGain) {
+        this.free.diskGain = BASE_SHOT.diskGain;
+        this.free.diskDim = 1;
+      }
     });
-    free('turbulence', (v) => (this.free.diskTurbulence = v));
+    free('turbulence', (v) => {
+      this.free.diskTurbulence = v;
+      if (this.free.diskGain < BASE_SHOT.diskGain) {
+        this.free.diskGain = BASE_SHOT.diskGain;
+        this.free.diskDim = 1;
+      }
+    });
     const aim = () => {
       this.ownAim = true;
       this.rays.configure({ centre: Number($('ray-aim').value), spread: Number($('ray-spread').value), tilt: (Number($('ray-tilt').value) * Math.PI) / 180 });

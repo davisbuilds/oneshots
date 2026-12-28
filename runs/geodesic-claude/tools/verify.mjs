@@ -181,6 +181,23 @@ async function verifyBrowser() {
       assert.ok(Math.abs(hours * 60 + minutes - 60 / clock) <= 1.5, `${sentence} at clock rate ${clock}`);
     });
 
+    await check('selecting a preset after taking over before ignition restores disk emission', async () => {
+      await page.evaluate(() => {
+        const o = window.geodesic.observatory;
+        o.seek(2);
+        o.takeOver();
+      });
+      assert.equal(await page.evaluate(() => window.geodesic.observatory.free.diskGain), 0);
+      await unfold('places');
+      await page.click('[data-preset="plane"]');
+      await until(() => !window.geodesic.observatory.travel);
+      const { gain, base } = await page.evaluate(() => ({
+        gain: window.geodesic.observatory.free.diskGain,
+        base: window.geodesic.BASE_SHOT.diskGain,
+      }));
+      assert.ok(Math.abs(gain - base) < 1e-6, `diskGain ${gain}, expected ${base}`);
+    });
+
     await check('disk, quality and motion controls reach the engine', async () => {
       await unfold('disk');
       for (const [id, key, value] of [['temperature', 'diskTemperature', 4200], ['turbulence', 'diskTurbulence', 0.2]]) {
