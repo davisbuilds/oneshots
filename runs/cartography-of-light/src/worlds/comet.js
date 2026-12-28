@@ -287,7 +287,7 @@ void main() {
         }
         vec4 nz = n3(vec3(u * 1.25 + r * 0.02) - vec3(0.0, uTime * 0.01, 0.0));
         float fil = n3(u * 3.4 + vec3(r * 0.05 - uTime * 0.10)).a;
-        float shell = 0.05 * smoothstep(0.35, 0.75, nz.r);
+        float shell = 0.034 * smoothstep(0.35, 0.75, nz.r);
         dens = (dens * (0.30 + 1.7 * smoothstep(0.35, 0.75, fil)) + shell) / (r * r + 0.12);
         acc += dens * lit * dt * (vec3(1.0, 0.90, 0.74) * hgB + vec3(0.10, 0.26, 0.26));
       }
@@ -319,17 +319,17 @@ void main() {
   vec3 p = position * uBox + drift * uTime - uCam;
   p = mod(p + uBox * 0.5, uBox) - uBox * 0.5;
   float z = length(p);
-  float edge = smoothstep(uBox * 0.5, uBox * 0.34, z) * smoothstep(0.10, 0.32, z);
+  float edge = smoothstep(uBox * 0.5, uBox * 0.34, z) * smoothstep(0.45, 1.3, z);
   vec3 dir = p / z;
   float mu = dot(dir, uSunDir);
   float hg = 0.4 + 2.4 / pow(1.0 + 0.55 - 1.483 * mu, 1.5) * 0.45;
-  float rad = 0.0012 + 0.0044 * aRand.w * aRand.w * aRand.w;
+  float rad = 0.0010 + 0.0027 * aRand.w * aRand.w * aRand.w;
   float core = rad / z * uPxPerRad;
   float coc = 0.0040 * abs(1.0 / z - 1.0 / uFocus) * uPxPerRad;
   float size = sqrt(core * core + coc * coc + 0.8);
   float tumble = uTime * (0.8 + 3.2 * aRand.y) + aRand.z * 40.0;
   float spec = pow(max(0.0, cos(tumble)), 60.0) * step(0.45, aRand.x);
-  float lum = (0.9 * hg + 26.0 * spec) * core * core / (size * size) * edge;
+  float lum = (0.8 * hg + 17.0 * spec) * core * core / (size * size) * edge;
   vec3 tint = mix(vec3(1.0, 0.84, 0.62), vec3(0.74, 0.92, 1.1), step(0.55, aRand.y));
   vCol = vec4(tint * lum * uAmount * 1.7, 1.0);
   vSharp = clamp(size, 1.0, 60.0);

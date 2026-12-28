@@ -3,7 +3,7 @@ import { pass, target } from '../gl/passes.js';
 import { GLASS } from '../physics/prism.js';
 import { spectralSamples, xyzToLinearSrgb } from '../physics/spectrum.js';
 import { whiteFromSamples } from '../physics/prism.js';
-import { PRISM, WALL_Z, SHUTTER_Z, SHUTTER_TOP, SHUTTER_DEPTH, OPENING, SLIT, NOTE, FAN } from './bench.js';
+import { PRISM, MULLIONS, WALL_Z, SHUTTER_Z, SHUTTER_TOP, SHUTTER_DEPTH, OPENING, SLIT, NOTE, FAN } from './bench.js';
 import { drawNotebook } from './notebook.js';
 
 const T = globalThis.THREE;
@@ -17,6 +17,7 @@ const float SZ = ${f(SHUTTER_Z)};
 const float STOP = ${f(SHUTTER_TOP)};
 const float SDEP = ${f(SHUTTER_DEPTH)};
 const vec4 OPEN = vec4(${f(OPENING.x0)}, ${f(OPENING.x1)}, ${f(OPENING.y0)}, ${f(OPENING.y1)});
+const vec2 MX = vec2(${MULLIONS.map(f).join(', ')});
 const vec2 NC = vec2(${f(NOTE.x)}, ${f(NOTE.z)});
 const vec2 NH = vec2(${f(NOTE.halfW)}, ${f(NOTE.halfD)});
 const float NYC = ${f(Math.cos(NOTE.yaw))};
@@ -82,6 +83,7 @@ ${COMMON}
 uniform float uBatch;
 uniform vec4 uMap;
 uniform float uPower;
+uniform vec2 uSpan;
 out vec3 vC;
 void main() {
   int id = gl_VertexID;
@@ -99,7 +101,7 @@ void main() {
   float rr = 0.00465 * sqrt(h1.y), an = 2.0 * PI * h1.z;
   vec3 d = -normalize(uSun + sx * rr * cos(an) + sy * rr * sin(an));
   vec3 sp = vec3(uSlitX + (r2.x * 2.0 - 1.0) * uSlit, 0.0, SZ);
-  sp.y = 6.6 + r2.y * 14.6;
+  sp.y = uSpan.x + r2.y * uSpan.y;
   vec3 o = sp;
   gl_Position = vec4(9.0, 9.0, 0.0, 1.0);
   gl_PointSize = 1.0;
@@ -173,6 +175,7 @@ uniform float uTanEl;
 uniform sampler2D uCaustic;
 uniform vec4 uMap;
 uniform float uCausticGain;
+uniform float uSlitGain;
 uniform sampler2D uPageTex;
 
 float panes(vec3 p, out float below) {
@@ -181,8 +184,8 @@ float panes(vec3 p, out float below) {
   vec2 w = p.xy + s * dz;
   float pen = 0.00465 * abs(dz) / abs(uSun.z) + 0.05;
   float v = bar(w.x, 0.5 * (OPEN.x + OPEN.y), 0.5 * (OPEN.y - OPEN.x), pen) * bar(w.y, 0.5 * (OPEN.z + OPEN.w), 0.5 * (OPEN.w - OPEN.z), pen);
-  v *= 1.0 - bar(w.x, OPEN.x + 24.0, 1.1, pen);
-  v *= 1.0 - bar(w.x, OPEN.x + 48.0, 1.1, pen);
+  v *= 1.0 - bar(w.x, MX.x, 1.1, pen);
+  v *= 1.0 - bar(w.x, MX.y, 1.1, pen);
   v *= 1.0 - bar(w.y, 50.0, 1.5, pen);
   v *= 1.0 - bar(w.y, 77.0, 1.0, pen);
   float ds = SZ - p.z;
@@ -190,7 +193,7 @@ float panes(vec3 p, out float below) {
   float pn = 0.00465 * abs(ds) / abs(uSun.z) + 0.03;
   below = p.z > SZ ? 1.0 - smoothstep(STOP - pn, STOP + pn, q.y) : 0.0;
   float slit = bar(q.x, uSlitX, uSlit, pn);
-  return v * mix(1.0, slit, below);
+  return v * mix(1.0, slit * uSlitGain, below);
 }
 float shaft(vec3 p) { float b; return panes(p, b); }
 float prismShadow(vec3 p) {
@@ -299,8 +302,8 @@ Hit hitRoom(vec3 ro, vec3 rd) {
     if (min(pa.x, pb.x) < NH.x + 0.4 && max(pa.x, pb.x) > -NH.x - 0.4 && min(pa.y, pb.y) < NH.y + 0.4 && max(pa.y, pb.y) > -NH.y - 0.4) {
       float t0 = max(tp, 1e-3), last = t0;
       bool was = false;
-      for (int i = 0; i <= 16; i++) {
-        float tt = mix(t0, t, float(i) / 16.0);
+      for (int i = 0; i <= 28; i++) {
+        float tt = mix(t0, t, float(i) / 28.0);
         vec3 s = ro + rd * tt;
         vec2 q = toPage(s.xz);
         bool in1 = onPage(q) && s.y < pageH(q);
@@ -354,8 +357,8 @@ Hit hitRoom(vec3 ro, vec3 rd) {
       float mid = 0.5 * (OPEN.z + STOP), sh = 0.5 * (STOP - OPEN.z);
       box(ro, rd, vec3(0.5 * (OPEN.x - 3.0 + sl), mid, SZ), vec3(0.5 * (sl - OPEN.x + 3.0), sh, SDEP * 0.5), h, 10);
       box(ro, rd, vec3(0.5 * (OPEN.y + 3.0 + sr), mid, SZ), vec3(0.5 * (OPEN.y + 3.0 - sr), sh, SDEP * 0.5), h, 10);
-      box(ro, rd, vec3(OPEN.x + 24.0, cy, WZ - 1.0), vec3(1.1, hh, 1.6), h, 11);
-      box(ro, rd, vec3(OPEN.x + 48.0, cy, WZ - 1.0), vec3(1.1, hh, 1.6), h, 11);
+      box(ro, rd, vec3(MX.x, cy, WZ - 1.0), vec3(1.1, hh, 1.6), h, 11);
+      box(ro, rd, vec3(MX.y, cy, WZ - 1.0), vec3(1.1, hh, 1.6), h, 11);
       box(ro, rd, vec3(cx, 50.0, WZ - 1.0), vec3(hw, 1.5, 1.8), h, 11);
       box(ro, rd, vec3(cx, 77.0, WZ - 1.0), vec3(hw, 1.0, 1.4), h, 11);
       box(ro, rd, vec3(cx, 0.6, WZ + 3.0), vec3(hw + 5.0, 0.6, 6.0), h, 11);
@@ -396,7 +399,7 @@ vec3 skyFill(vec3 p, vec3 n) {
   float r2 = dot(d, d);
   d /= sqrt(r2);
   float up = max(dot(n, d) * 0.86 + 0.14, 0.0) * max(-d.z, 0.0) * 3700.0 / (r2 + 900.0);
-  return mix(uSkyHigh, uSkyLow, 0.45) * up * 0.32;
+  return mix(uSkyHigh, uSkyLow, 0.45) * up * 0.60;
 }
 float contact(vec3 p, vec3 n) {
   float ao = 1.0;
@@ -457,8 +460,8 @@ vec3 windowGloss(vec3 p, vec3 r, float rough) {
   vec3 q = p + r * t;
   float w = 0.4 + rough * t;
   float a = bar(q.x, 0.5 * (OPEN.x + OPEN.y), 0.5 * (OPEN.y - OPEN.x), w) * bar(q.y, 0.5 * (STOP + OPEN.w), 0.5 * (OPEN.w - STOP), w);
-  a *= 1.0 - 0.9 * bar(q.x, OPEN.x + 24.0, 1.1, w) * clamp(1.6 / w, 0.0, 1.0);
-  a *= 1.0 - 0.9 * bar(q.x, OPEN.x + 48.0, 1.1, w) * clamp(1.6 / w, 0.0, 1.0);
+  a *= 1.0 - 0.9 * bar(q.x, MX.x, 1.1, w) * clamp(1.6 / w, 0.0, 1.0);
+  a *= 1.0 - 0.9 * bar(q.x, MX.y, 1.1, w) * clamp(1.6 / w, 0.0, 1.0);
   a *= 1.0 - 0.9 * bar(q.y, 50.0, 1.5, w) * clamp(1.6 / w, 0.0, 1.0);
   a *= 1.0 - 0.9 * bar(q.y, 77.0, 1.0, w) * clamp(1.6 / w, 0.0, 1.0);
   float slit = bar(q.x, uSlitX, uSlit, w * 0.6) * bar(q.y, 0.5 * (OPEN.z + STOP), 0.5 * (STOP - OPEN.z), w) * clamp(uSlit * 2.0 / w, 0.0, 1.0);
@@ -587,12 +590,27 @@ vec3 faceDust(vec3 p, vec3 n) {
   return e * g * 0.010;
 }
 
-vec3 glass(vec3 ro, vec3 rd, float t, vec3 n) {
+vec3 rounded(vec3 p, vec3 rd, vec3 n) {
+  vec3 m = vec3(0.0);
+  for (int i = 0; i < 11; i++) {
+    vec4 q = uPlanes[i];
+    m += q.xyz * exp(-abs(q.w - dot(q.xyz, p)) / 0.045);
+  }
+  m = normalize(m);
+  return dot(m, rd) < -0.04 ? m : n;
+}
+
+vec3 glass(vec3 ro, vec3 rd, float t, vec3 face) {
   vec3 p = ro + rd * t;
+  vec3 n = rounded(p, rd, face);
   float ci = -dot(rd, n);
   float R0 = fresnelR(ci, 1.0, index(560.0));
   vec3 col = R0 * radiance(p + n * 1e-3, reflect(rd, n));
-  col += faceDust(p, n);
+  col += faceDust(p, face);
+  float rim = 1.0 - smoothstep(0.90, 0.999, dot(n, face));
+  vec3 hv = normalize(uSun - rd);
+  col += uSunE * shaft(p) * (rim * 0.05 + 0.5 * pow(max(dot(n, hv), 0.0), 90.0)) * (0.05 + R0);
+  col += rim * R0 * uSkyLow * 0.8;
   int L = int(uLambdas);
   float jitter = fract(uSeed * 0.61803398875);
   for (int i = 0; i < L; i++) {
@@ -682,7 +700,7 @@ void main() {
           float haze = 0.35 + 1.3 * n3(p * 0.030 + vec3(uTime * 0.006, -uTime * 0.003, 0.0)).r;
           acc += v * haze * prismShadow(p) * mix(7.0, 2.0, smoothstep(8.0, 40.0, p.y));
         }
-        vol += uSunE * acc * (hi - lo) * 0.25;
+        vol += uSunE * acc * uSlitGain * (hi - lo) * 0.25;
       }
     }
     vol *= ph;
@@ -751,10 +769,10 @@ void main() {
   float r = 0.012 * (0.5 + seed.w) / z * uPxPerRad;
   float size = max(1.0, 0.7 + r + coc);
   float tw = 0.45 + 0.55 * sin(t * (1.0 + 3.0 * seed.x) + seed.y * 40.0);
-  gl_PointSize = min(size * 2.0, 60.0);
+  gl_PointSize = min(size * 2.6, 44.0);
   vSoft = clamp(1.2 / size, 0.02, 1.0);
   float area = 0.012 * 0.012 * (0.5 + seed.w) / (z * z) * uPxPerRad * uPxPerRad;
-  vC = L * uMote * tw * area / (size * size);
+  vC = L * uMote * tw * area / (size * size) / (1.0 + pow(size / 7.0, 2.0));
 }`;
 
 const MOTE_FRAG = `
@@ -763,7 +781,7 @@ in float vSoft;
 out vec4 o;
 void main() {
   float r = length(gl_PointCoord * 2.0 - 1.0);
-  float a = smoothstep(1.0, 1.0 - max(vSoft, 0.16), r);
+  float a = exp(-r * r * 3.6) * smoothstep(1.0, 0.8, r) * 1.7;
   o = vec4(vC * a, 1.0);
 }`;
 
@@ -789,7 +807,7 @@ export class RoomWorld {
       uSunE: { value: new T.Vector3() }, uSkyLow: { value: new T.Vector3() }, uSkyHigh: { value: new T.Vector3() }, uAmb: { value: new T.Vector3() },
       uFanA: { value: Array.from({ length: FAN }, () => new T.Vector4()) }, uFanB: { value: Array.from({ length: FAN }, () => new T.Vector4()) },
       uBeam: { value: new T.Vector4() }, uBeamDir: { value: new T.Vector4() }, uTanEl: { value: 0.1 }, uCaustic: { value: null }, uMap: { value: new T.Vector4(CAUSTIC.x, CAUSTIC.z, CAUSTIC.size, 0) },
-      uCausticGain: { value: 1 }, uPageTex: { value: this.page },
+      uCausticGain: { value: 1 }, uSlitGain: { value: 1 }, uPageTex: { value: this.page },
     };
     this.uniforms = {
       ...shared, ...common, ...light, uCam: { value: new T.Vector3() }, uLens: { value: new T.Vector2() }, uFocus: { value: 50 }, uLambdas: { value: 6 }, uVol: { value: 16 }, uDust: { value: 0 }, uStride: { value: 2 },
@@ -797,7 +815,7 @@ export class RoomWorld {
     this.material = pass(FRAG, this.uniforms, { blend: 'over' });
 
     this.size = 0;
-    this.photonUniforms = { ...common, uMap: light.uMap, uBatch: { value: 0 }, uPower: { value: 1 } };
+    this.photonUniforms = { ...common, uMap: light.uMap, uBatch: { value: 0 }, uPower: { value: 1 }, uSpan: { value: new T.Vector2(6.6, 14.6) } };
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(new Uint8Array(BATCH), 1));
     g.boundingSphere = new T.Sphere(new T.Vector3(), 1e9);
@@ -873,7 +891,7 @@ export class RoomWorld {
     u.uAmb.value.fromArray(s.ambient);
     b.fan.forEach((q, i) => {
       u.uFanA.value[i].set(q.e[0], q.e[1], q.d[0], q.d[1]);
-      u.uFanB.value[i].set(q.rgb[0] * q.lit, q.rgb[1] * q.lit, q.rgb[2] * q.lit, q.half);
+      u.uFanB.value[i].set(...q.rgb.map((v) => v * q.lit * s.spectrum), q.half);
     });
     u.uBeam.value.set(b.through[0], b.through[1], b.silhouette[0], b.silhouette[1]);
     u.uBeamDir.value.set(b.flat[0], b.flat[1], b.perp[0], b.perp[1]);
@@ -887,11 +905,13 @@ export class RoomWorld {
     u.uDust.value = s.dust;
     this.moteUniforms.uAperture.value = s.aperture;
     this.moteUniforms.uMote.value = s.motes;
+    this.photonUniforms.uSpan.value.set(56 * b.tanEl - 0.4, PRISM.height + 10 * b.tanEl + 0.8);
+    u.uSlitGain.value = s.beam;
     this.photons(b, quality.photons, film ? quality.photons : 1, quality.causticMap);
     const emitted = Math.max(1, this.batches) * BATCH;
-    const area = 2 * SLIT * 14.6 * Math.abs(b.dir[2]);
+    const area = 2 * SLIT * this.photonUniforms.uSpan.value.y * Math.abs(b.dir[2]);
     const texel = (CAUSTIC.size / this.size) ** 2;
     this.photonUniforms.uPower.value = 1;
-    u.uCausticGain.value = (area / emitted / texel);
+    u.uCausticGain.value = s.spectrum * area / emitted / texel;
   }
 }

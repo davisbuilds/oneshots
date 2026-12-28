@@ -2,7 +2,9 @@ import { RAD } from '../physics/constants.js';
 import { prismPlanes, tracePrism, sellmeier, dispersionFan, angularDispersion, minimumDeviation, skewIndex, whiteFromSamples } from '../physics/prism.js';
 import { spectralSamples } from '../physics/spectrum.js';
 
-export const PRISM = { side: 5.2, height: 12, bevel: 0.13 };
+export const PRISM = { side: 5.6, height: 6.6, bevel: 0.15 };
+export const MULLIONS = [-54, -14];
+export const RIDE = 0.27;
 export const WALL_Z = -64;
 export const SHUTTER_Z = -57;
 export const SHUTTER_TOP = 46;
@@ -45,15 +47,15 @@ export function bench({ glass, incidence, apex, sunAz, sunEl, designEl }) {
     y + reachBack * tanEl,
     through[1] + perp[1] * offset - flat[1] * reachBack,
   ];
-  const mid = originAt(0, PRISM.height * 0.42);
+  const mid = originAt(0, PRISM.height * RIDE);
   const samples = spectralSamples(FAN);
   const white = whiteFromSamples(samples);
   const sumY = samples.reduce((s, q) => s + q.xyz[1], 0);
   const fan = samples.map((q) => {
     const n = sellmeier(glass, q.nm);
     const centre = tracePrism(mid, dir, prism.planes, n);
-    const lo = tracePrism(originAt(-beamHalf * 0.92, PRISM.height * 0.42), dir, prism.planes, n);
-    const hi = tracePrism(originAt(beamHalf * 0.92, PRISM.height * 0.42), dir, prism.planes, n);
+    const lo = tracePrism(originAt(-beamHalf * 0.92, PRISM.height * RIDE), dir, prism.planes, n);
+    const hi = tracePrism(originAt(beamHalf * 0.92, PRISM.height * RIDE), dir, prism.planes, n);
     const clean = [centre, lo, hi].every((r) => r.transmitted && r.internalReflections === 0 && r.planesHit[1] < 3);
     const rgb = linearRgb(q.xyz).map((v, k) => v / sumY / white[k]);
     if (!clean) return { nm: q.nm, n, lit: 0, e: [0, 0], d: [1, 0], half: 0.01, rgb, dir: null };

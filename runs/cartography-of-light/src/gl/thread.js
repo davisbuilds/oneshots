@@ -97,3 +97,68 @@ export class Thread {
     this.uniforms.uColor.value.fromArray(s.color);
   }
 }
+
+const SPARK_VERT = `
+precision highp float;
+in vec3 position;
+uniform mat4 uViewProj;
+uniform vec3 uHead;
+uniform vec2 uJit;
+uniform float uSize;
+void main() {
+  vec4 c = uViewProj * vec4(uHead, 1.0);
+  c.xy -= uJit * c.w;
+  gl_Position = c.w > 0.0 ? c : vec4(9.0, 9.0, 9.0, 1.0);
+  gl_PointSize = uSize;
+}`;
+
+const SPARK_FRAG = `
+out vec4 o;
+uniform vec3 uColor;
+uniform float uPower;
+uniform float uBurst;
+uniform float uSize;
+uniform float uK;
+uniform float uPure;
+void main() {
+  vec2 q = (gl_PointCoord - 0.5) * uSize / uK;
+  float r = length(q);
+  vec2 a = abs(q);
+  float core = 11.0 * exp(-r * r / 9.0) + 0.60 * exp(-r / 6.5) + 0.080 * exp(-r / 24.0);
+  float ray = exp(-a.x / 26.0) * exp(-a.y / 0.8) + exp(-a.y / 26.0) * exp(-a.x / 0.8);
+  float bloom = 6.0 * exp(-r * r / 60.0) + 0.75 * exp(-r / 26.0) + 0.9 * ray;
+  float rim = smoothstep(uSize / uK * 0.5, uSize / uK * 0.32, r);
+  vec3 cool = mix(uColor, vec3(0.80, 0.90, 1.12), 0.35 * (1.0 - uPure));
+  o = vec4((mix(cool, vec3(1.0), exp(-r / 5.0) * (1.0 - 0.85 * uPure)) * (core + 0.35 * ray) * uPower + uColor * bloom * uBurst) * rim, 1.0);
+}`;
+
+export class Spark {
+  constructor(shared) {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(3), 3));
+    this.uniforms = {
+      uViewProj: { value: new T.Matrix4() }, uHead: { value: new T.Vector3() }, uJit: shared.uJit, uSize: { value: 200 }, uK: { value: 1 },
+      uColor: { value: new T.Vector3(1, 1, 1) }, uPower: { value: 1 }, uBurst: { value: 0 }, uPure: { value: 0 },
+    };
+    const m = new T.RawShaderMaterial({
+      glslVersion: T.GLSL3, vertexShader: SPARK_VERT, fragmentShader: HEAD + SPARK_FRAG, uniforms: this.uniforms, depthTest: false, depthWrite: false,
+      blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
+    });
+    const points = new T.Points(g, m);
+    points.frustumCulled = false;
+    this.scene = new T.Scene();
+    this.scene.add(points);
+  }
+
+  update(s, viewProj, height) {
+    const u = this.uniforms;
+    u.uViewProj.value.copy(viewProj);
+    u.uHead.value.set(s.head[0], s.head[1], s.head[2]);
+    u.uK.value = height / 804;
+    u.uSize.value = Math.min(500, 230 * u.uK.value);
+    u.uColor.value.fromArray(s.color);
+    u.uPower.value = s.power;
+    u.uBurst.value = s.burst;
+    u.uPure.value = s.pure ?? 0;
+  }
+}

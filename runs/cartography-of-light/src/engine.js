@@ -1,7 +1,7 @@
 import { Screen, target } from './gl/passes.js';
 import { bakeNoise } from './gl/noise.js';
 import { Post } from './gl/post.js';
-import { Thread } from './gl/thread.js';
+import { Thread, Spark } from './gl/thread.js';
 import { StarWorld } from './worlds/star.js';
 import { NebulaWorld } from './worlds/nebula.js';
 import { SkyWorld } from './worlds/sky.js';
@@ -74,6 +74,8 @@ export class Engine {
     this.air = await step('Filling the sky', () => new AirWorld(this.shared, this.screen));
     this.room = await step('Polishing the prism', () => new RoomWorld(this.shared, this.screen, { az: SUN_AZ, el: SUN_EL }));
     this.thread = new Thread(this.shared);
+    this.trail = new Thread(this.shared);
+    this.spark = new Spark(this.shared);
   }
 
   resize(width, height, scale = 1) {
@@ -179,7 +181,20 @@ export class Engine {
     }
     if (s.room) this.drawRoom(s);
     if (s.comet) this.drawComet(s);
+    if (s.photon) this.drawPhoton(s.photon);
     return s;
+  }
+
+  drawPhoton(p) {
+    const size = Math.hypot(p.head[0], p.head[1], p.head[2]);
+    if (p.points.length > 1 && p.power > 0.002) {
+      const points = p.points.map(([x, y, z, g]) => [x, y, z, g * p.power * 2.4]);
+      this.trail.update({ points, color: p.color, width: 0.0021 * size * (this.state?.tan?.[1] ?? 0.25) * 4 }, this.viewProj, [2 / this.w, 2 / this.h]);
+      this.drawScene(this.trail.scene, this.hdr);
+    }
+    this.spark.update(p, this.viewProj, this.h);
+    this.drawScene(this.spark.scene, this.hdr);
+    p.split?.forEach((q) => this.drawPhoton(q));
   }
 
   drawComet(s) {

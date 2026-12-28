@@ -141,6 +141,102 @@ function glide(keys, width = 0.7) {
   return fn;
 }
 });
+__def("src/photon.js", (__exp) => {
+Object.defineProperties(__exp, Object.getOwnPropertyDescriptors({ get EVENTS() { return EVENTS; }, get photonAt() { return photonAt; } }));
+const { clamp, mix } = __req("src/physics/constants.js");
+const { track, smooth, window01 } = __req("src/timeline.js");
+
+const EVENTS = [
+  { id: 'ice', t: 62.4 },
+  { id: 'cloud', t: 84.9 },
+  { id: 'glass', t: 91.6 },
+];
+const [ICE, CLOUD, GLASS] = EVENTS.map((e) => e.t);
+
+const SPLIT = [0.16, 0.30, 0.42, 0.52, 0.62, 0.76];
+const vivid = (rgb) => { const m = Math.max(...rgb, 1e-6); return rgb.map((v) => Math.max(0.03, v / m)); };
+
+const X = track([[13, 0.514], [14.6, 0.51], [16, 0.50], [17.5, 0.47], [19, 0.44], [25, 0.40], [30, 0.45], [32, 0.50], [33, 0.46]]);
+const Y = track([[13, 0.478], [14.6, 0.47], [16, 0.24], [17.5, -0.18], [19, -0.36], [25, -0.31], [30, -0.30], [32, -0.34], [33, -0.30]]);
+const X2 = track([[52.3, -0.455], [53.2, -0.36], [54.6, -0.02], [57, 0.20], [60, 0.26], [ICE, 0.17], [63.1, -0.16], [64.6, -0.42], [66.4, -0.40], [68, -0.16], [70, 0.10], [72, 0.24], [75, 0.25], [78, 0.22], [81, 0.19], [83.4, 0.17], [CLOUD, 0.15], [85.5, 0.145], [86.4, 0.20]]);
+const Y2 = track([[52.3, -0.235], [53.2, -0.14], [54.6, 0.10], [57, 0.26], [60, 0.25], [ICE, 0.18], [63.1, 0.24], [64.6, 0.22], [66.4, 0.12], [68, 0.00], [70, -0.12], [72, -0.10], [75, -0.16], [78, -0.22], [81, -0.26], [83.4, -0.13], [CLOUD, -0.06], [85.5, -0.30], [86.4, -1.6]]);
+
+const BACK = track([[84.8, 1100], [85.6, 620], [86.4, 360], [87.2, 230], [88.2, 125], [89.3, 66], [90.5, 31], [91.6, 0], [92, 0]]);
+
+const STREAM = [
+  [0, -0.46, -0.70], [14.4, -0.46, -0.70], [15.6, -0.62, -0.30], [17.5, -0.60, 0.30], [19, -0.62, 0.52], [32, -0.62, 0.50],
+  [52, 0.30, 0.25], [55, 0.50, 0.42], [ICE - 0.01, 0.58, 0.44], [ICE, 0.95, -0.16], [66, 0.80, 0.02], [69, 0.55, -0.45], [72, 0.52, -0.55], [80, 0.50, -0.62], [CLOUD - 0.01, 0.42, -0.50], [CLOUD, -0.02, 0.75], [90, -0.02, 0.75],
+];
+const stream = (t) => {
+  let k = 0;
+  while (k < STREAM.length - 2 && t >= STREAM[k + 1][0]) k++;
+  const [a, ax, ay] = STREAM[k];
+  const [b, bx, by] = STREAM[k + 1];
+  const f = clamp((t - a) / (b - a), 0, 1);
+  return [mix(ax, bx, f), mix(ay, by, f)];
+};
+
+const at = (t) => (t < 40 ? [X(t), Y(t)] : [X2(t), Y2(t)]);
+const flash = (t, when) => (t < when ? 0 : Math.exp(-(t - when) * 3.6) * smooth(when, when + 0.05, t));
+
+const blend = (a, b, f) => a.map((v, k) => mix(v, b[k], f));
+
+function photonAt(t, { F, R, U, tan, image, beam, beamHead }) {
+  const point = (x, y) => [0, 1, 2].map((k) => F[k] + x * tan[0] * R[k] + y * tan[1] * U[k]);
+  const warm = smooth(74, 85, t);
+  const color = [1, mix(0.965, 0.86, warm), mix(0.93, 0.62, warm)];
+
+  if (beamHead && !(t > 40 && t < 46)) return { head: beamHead, points: [], power: beamHead[3], color, burst: 0 };
+
+  if (beam && t > CLOUD) {
+    const back = BACK(t);
+    const join = smooth(CLOUD, CLOUD + 1.3, t);
+    const ray = (d) => {
+      const p = beam(d);
+      if (join >= 1) return p;
+      const r = Math.hypot(...p);
+      return blend(point(X2(CLOUD), Y2(CLOUD)).map((v) => v * r), p, join);
+    };
+    const head = ray(back);
+    const points = Array.from({ length: 32 }, (_, i) => {
+      const u = i / 31;
+      return [...ray(back + u * Math.max(28, back * 0.55)), Math.exp(-u * 3.4) * (1 - u)];
+    });
+    const lit = (1 - smooth(GLASS, GLASS + 0.12, t)) * beam.seen(back);
+    const x = (t - GLASS - 0.06) * 17;
+    const glow = smooth(GLASS + 0.06, GLASS + 0.2, t) * (1 - smooth(GLASS + 1.35, GLASS + 1.9, t));
+    const split = glow > 0 ? SPLIT.map((f) => beam.fan[Math.min(beam.fan.length - 1, Math.round(f * (beam.fan.length - 1)))]).filter(Boolean).map((q) => ({
+      head: beam.after(q, x), power: 0.9 * glow, burst: 0, pure: 1, color: vivid(q.rgb),
+      points: Array.from({ length: 16 }, (_, i) => [...beam.after(q, Math.max(0, x - i * 0.55)), Math.exp(-i * 0.24)]),
+    })) : [];
+    return { head, points, power: lit, color, burst: 1.6 * flash(t, GLASS) + 2.4 * flash(t, CLOUD) * beam.seen(back), split };
+  }
+
+  const power = Math.max(window01(14.0, 14.7, 46, 46.1, t), window01(52.3, 52.42, 90, 91, t));
+  const burst = 1.7 * flash(t, ICE) + 2.4 * flash(t, CLOUD);
+  if (power <= 0 && burst < 0.01) return null;
+
+  const [x, y] = at(t);
+  const way = stream(t);
+  const since = t < ICE ? 1e3 : t < CLOUD ? t - ICE : t - CLOUD;
+  const before = stream((t < CLOUD ? ICE : CLOUD) - 0.02);
+  const arrive = image ? smooth(32.2, 34.6, t) : 0;
+  const leave = beamHead ? smooth(44, 46, t) : 0;
+  const length = mix(1.18, 0.95, smooth(80, 84, t));
+  const points = [];
+  for (let i = 0; i < 48; i++) {
+    const u = (i / 47) ** 1.35;
+    const lag = u * length;
+    const near = Math.min(lag, since);
+    const far = lag - near;
+    let p = point(x + way[0] * near + before[0] * far, y + way[1] * near + before[1] * far);
+    if (arrive > 0) p = blend(p, image(t - lag * 0.8), arrive);
+    if (leave > 0) p = blend(p, beamHead.slice(0, 3).map((v) => v / Math.hypot(...beamHead.slice(0, 3))), leave);
+    points.push([...p, Math.exp(-u * 3.8) * (1 - u)]);
+  }
+  return { head: points[0].slice(0, 3), points, power: power * mix(1, 0.8, leave), color, burst };
+}
+});
 __def("src/physics/star.js", (__exp) => {
 Object.defineProperties(__exp, Object.getOwnPropertyDescriptors({ get isotropicDirection() { return isotropicDirection; }, get randomWalkEnd() { return randomWalkEnd; }, get meanSquareDisplacement() { return meanSquareDisplacement; }, get scatteringCount() { return scatteringCount; }, get diffusionTime() { return diffusionTime; }, get eddingtonLimbDarkening() { return eddingtonLimbDarkening; }, get quadraticLimbDarkening() { return quadraticLimbDarkening; }, get limbDarkeningRgb() { return limbDarkeningRgb; }, get STAR() { return STAR; }, get meanFreePathAt() { return meanFreePathAt; }, get opticalDepthToSurface() { return opticalDepthToSurface; }, get trackedWalk() { return trackedWalk; } }));
 const { C, R_SUN, mulberry32 } = __req("src/physics/constants.js");
@@ -238,6 +334,109 @@ function trackedWalk({ seed, scatterings, start, end, wander, growth = 1.09 }) {
   });
 }
 });
+__def("src/physics/lens.js", (__exp) => {
+Object.defineProperties(__exp, Object.getOwnPropertyDescriptors({ get schwarzschildRadius() { return schwarzschildRadius; }, get deflectionAngle() { return deflectionAngle; }, get einsteinRadius() { return einsteinRadius; }, get imagePositions() { return imagePositions; }, get signedMagnification() { return signedMagnification; }, get totalMagnification() { return totalMagnification; }, get sourceFromImage() { return sourceFromImage; }, get lensJacobian() { return lensJacobian; }, get parity() { return parity; }, get tangentialStretch() { return tangentialStretch; }, get radialStretch() { return radialStretch; }, get integrateNullDeflection() { return integrateNullDeflection; }, get bentPath() { return bentPath; } }));
+const { C, G } = __req("src/physics/constants.js");
+
+const schwarzschildRadius = (mass) => (2 * G * mass) / (C * C);
+const deflectionAngle = (mass, impact) => (4 * G * mass) / (C * C * impact);
+
+function einsteinRadius(mass, dLens, dSource, dLensSource = dSource - dLens) {
+  return Math.sqrt(((4 * G * mass) / (C * C)) * (dLensSource / (dLens * dSource)));
+}
+
+function imagePositions(beta, thetaE) {
+  const root = Math.sqrt(beta * beta + 4 * thetaE * thetaE);
+  return [(beta + root) / 2, (beta - root) / 2];
+}
+
+function signedMagnification(theta, thetaE) {
+  const q = (thetaE / theta) ** 4;
+  return 1 / (1 - q);
+}
+
+function totalMagnification(u) {
+  const v = Math.abs(u);
+  return (v * v + 2) / (v * Math.sqrt(v * v + 4));
+}
+
+function sourceFromImage([x, y], lenses) {
+  let bx = x;
+  let by = y;
+  for (const l of lenses) {
+    const dx = x - l.x;
+    const dy = y - l.y;
+    const r2 = dx * dx + dy * dy + 1e-18;
+    bx -= (l.thetaE * l.thetaE * dx) / r2;
+    by -= (l.thetaE * l.thetaE * dy) / r2;
+  }
+  return [bx, by];
+}
+
+function lensJacobian(p, lenses, h = 1e-5) {
+  const xp = sourceFromImage([p[0] + h, p[1]], lenses);
+  const xm = sourceFromImage([p[0] - h, p[1]], lenses);
+  const yp = sourceFromImage([p[0], p[1] + h], lenses);
+  const ym = sourceFromImage([p[0], p[1] - h], lenses);
+  return [
+    [(xp[0] - xm[0]) / (2 * h), (yp[0] - ym[0]) / (2 * h)],
+    [(xp[1] - xm[1]) / (2 * h), (yp[1] - ym[1]) / (2 * h)],
+  ];
+}
+
+function parity(p, lenses) {
+  const j = lensJacobian(p, lenses);
+  return Math.sign(j[0][0] * j[1][1] - j[0][1] * j[1][0]);
+}
+
+function tangentialStretch(theta, thetaE) {
+  return 1 / Math.abs(1 - (thetaE / theta) ** 2);
+}
+
+function radialStretch(theta, thetaE) {
+  return 1 / Math.abs(1 + (thetaE / theta) ** 2);
+}
+
+function integrateNullDeflection(impactInRs, steps = 40000) {
+  const b = impactInRs * 2;
+  const dphi = (2 * Math.PI) / steps;
+  let u = 0;
+  let v = 1 / b;
+  let phi = 0;
+  const acc = (x) => 3 * x * x - x;
+  while (phi < 4 * Math.PI) {
+    const k1u = v;
+    const k1v = acc(u);
+    const k2u = v + 0.5 * dphi * k1v;
+    const k2v = acc(u + 0.5 * dphi * k1u);
+    const k3u = v + 0.5 * dphi * k2v;
+    const k3v = acc(u + 0.5 * dphi * k2u);
+    const k4u = v + dphi * k3v;
+    const k4v = acc(u + dphi * k3u);
+    const next = u + (dphi / 6) * (k1u + 2 * k2u + 2 * k3u + k4u);
+    const nextV = v + (dphi / 6) * (k1v + 2 * k2v + 2 * k3v + k4v);
+    if (next > 0.5) return Infinity;
+    if (next <= 0 && phi > 0.1) {
+      const f = u / (u - next);
+      return phi + f * dphi - Math.PI;
+    }
+    u = next;
+    v = nextV;
+    phi += dphi;
+  }
+  return NaN;
+}
+
+function bentPath({ impact, deflection, before, after, softness, count = 48 }) {
+  const pts = [];
+  for (let i = 0; i <= count; i++) {
+    const s = -before + ((before + after) * i) / count;
+    const y = impact - (deflection / 2) * (s + Math.sqrt(s * s + softness * softness)) ;
+    pts.push([s, y]);
+  }
+  return pts;
+}
+});
 __def("src/gl/common.js", (__exp) => {
 Object.defineProperties(__exp, Object.getOwnPropertyDescriptors({ get VERT() { return VERT; }, get HEAD() { return HEAD; }, get CAMERA() { return CAMERA; }, get HASH() { return HASH; }, get NOISE() { return NOISE; }, get BLACKBODY() { return BLACKBODY; }, get SEGMENT() { return SEGMENT; } }));
 const VERT = `
@@ -270,6 +469,11 @@ vec3 rayDir() {
   return normalize(uF + p.x * uTan.x * uR + p.y * uTan.y * uU);
 }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+float glare(vec2 q, float reach) {
+  vec2 a = abs(q);
+  float w = uPix * 0.95;
+  return exp(-a.x / reach) * exp(-a.y / w) + exp(-a.y / reach) * exp(-a.x / w);
+}
 float dither() { return fract(ign(floor(gl_FragCoord.xy)) + uSeed * 0.61803398875); }
 `;
 
@@ -463,7 +667,7 @@ vec2 plasma(vec3 p) {
   float vein = clamp(1.0 - abs(M.r - 0.5 + (C.a - 0.5) * 0.24) * 8.5, 0.0, 1.0);
   float smoke = smoothstep(0.36, 0.66, A.a * 0.55 + M.a * 0.30 + C.r * 0.15);
   float deep = smoothstep(4.0, -46.0, alt);
-  float heat = 0.16 + 0.62 * sheet * sheet * (0.35 + 0.9 * C.r) + 0.42 * vein * vein * vein * (0.25 + smoke) + 0.22 * deep + 0.24 * (C.r - 0.5);
+  float heat = 0.13 + 0.66 * sheet * sheet * (0.35 + 0.9 * C.r) + 0.42 * vein * vein * vein * (0.25 + smoke) + 0.07 * deep + 0.30 * (C.r - 0.5);
   heat -= 0.10 * smoke * (1.0 - sheet);
   float dens = 0.16 + 1.9 * smoke + 1.5 * sheet * sheet + 0.7 * vein * vein;
   if (alt > -1.0) {
@@ -489,24 +693,27 @@ vec3 cells(vec3 p) {
 }
 
 vec3 granules(vec3 u, float detail) {
-  vec3 p = u * R * 1.05;
-  vec4 w = n3(p * 0.09 + vec3(0.0, uTime * 0.004, 0.0));
-  p += (vec3(w.r, w.a, w.g) - 0.5) * 1.1;
+  vec3 p = u * R * 4.6;
+  vec4 w = n3(p * 0.055 + vec3(0.0, uTime * 0.004, 0.0));
+  p += (vec3(w.r, w.a, w.g) - 0.5) * 1.6;
+  vec4 w2 = n3(p * 0.21 + vec3(uTime * 0.006, 0.3, 0.0));
+  p += (vec3(w2.r, w2.a, w2.g) - 0.5) * 1.25;
   vec3 c = cells(p);
   float edge = c.y - c.x;
-  float lane = smoothstep(0.0, 0.42, edge + (n3(p * 0.9).a - 0.5) * 0.22);
-  float dome = 1.0 - c.x * c.x * 0.72;
+  float lane = smoothstep(-0.02, 0.34, edge + (n3(p * 0.7).a - 0.5) * 0.16);
+  float dome = 1.0 - c.x * c.x * 0.30;
   float tex = n3(p * 0.42 + vec3(uTime * 0.014, 0.0, 0.0)).r - 0.5;
   float tex2 = n3(p * 1.3 - vec3(0.0, uTime * 0.02, 0.0)).a - 0.5;
-  float height = lane * (0.72 + 0.28 * dome) + (tex * 0.30 + tex2 * 0.10) * detail;
-  float heat = 0.06 + lane * (0.52 + 0.42 * dome) * (0.84 + 0.22 * c.z) + (tex * 0.95 + tex2 * 0.55) * detail * (0.35 + 0.65 * lane);
+  float cluster = n3(u * R * 0.16 + vec3(0.0, uTime * 0.002, 0.4)).a - 0.5;
+  float height = 0.8 + 0.2 * lane;
+  float heat = 0.40 + lane * 0.36 * dome * (0.80 + 0.40 * c.z) + (tex * 0.34 + tex2 * 0.20) * detail + cluster * 0.55;
   return vec3(height, heat, lane);
 }
 
 vec3 surfaceColor(float heat, float mu) {
   float q = 1.0 - mu;
   vec3 limb = 1.0 - vec3(0.34, 0.47, 0.68) * q - vec3(0.24, 0.24, 0.17) * q * q;
-  vec3 gold = plasmaRamp(0.26 + 0.70 * heat) * (0.55 + 1.5 * heat * heat);
+  vec3 gold = mix(plasmaRamp(0.34 + 0.66 * heat), vec3(3.2, 2.45, 1.45), smoothstep(0.45, 1.05, heat) * 0.62) * (0.42 + 1.35 * heat * heat);
   vec3 blue = vec3(0.62, 0.78, 1.28) * (0.75 + 0.6 * heat);
   return mix(blue, gold, uGold) * limb;
 }
@@ -529,7 +736,7 @@ void main() {
   float edgeAA = R * uPix / max(R, 1.0) * max(dist, 1.0) / R;
 
   if (dist > R * 0.985) {
-    float relief = 0.20 * (1.0 - smoothstep(25.0, 110.0, dist - R));
+    float relief = 0.05 * (1.0 - smoothstep(25.0, 110.0, dist - R));
     float Rt = R + relief;
     float dTop = bq * bq - (dist - Rt) * (dist + Rt);
     if (bq < 0.0 && dTop > 0.0) {
@@ -539,7 +746,7 @@ void main() {
       if (t1 < 0.0) t1 = -bq + s;
       float foot = max(t0, 0.1) * uPix;
       float detail = 1.0 - smoothstep(0.02, 0.20, foot);
-      float cellFade = 1.0 - smoothstep(0.10, 0.50, foot);
+      float cellFade = 1.0 - smoothstep(0.035, 0.14, foot);
       bool hit = false;
       float tHit = t1;
       vec3 g = vec3(0.6, 0.62, 1.0);
@@ -579,7 +786,7 @@ void main() {
         float big = n3(n * 1.7 + vec3(0.0, uTime * 0.002, 0.0)).r;
         float mid = n3(n * 6.0).a;
         float tiny = n3(n * 23.0 + vec3(0.0, 0.0, uTime * 0.004)).r;
-        float heat = mix(0.66 + (mid - 0.5) * 0.45 + (tiny - 0.5) * 0.7 * smoothstep(0.9, 0.2, foot * 0.35), g.y, cellFade) + (big - 0.5) * 0.5;
+        float heat = mix(0.62 + (mid - 0.5) * 0.40 + (tiny - 0.5) * 0.34 * smoothstep(0.9, 0.2, foot * 0.35), g.y, cellFade) + (big - 0.5) * 0.40;
         surf = surfaceColor(clamp(heat, 0.0, 1.15), mu);
         
         tSurf = tHit;
@@ -597,7 +804,7 @@ void main() {
         float core = mix(exp(-th * th / (w * w)), cover, big);
         vec2 q = vec2(dot(rd, uR) - dot(c, uR), dot(rd, uU) - dot(c, uU));
         float halo = 0.0022 / (1.0 + pow(th / 0.010, 2.0));
-        float sp = exp(-abs(q.x) / 0.034) * exp(-abs(q.y) / (uPix * 0.9)) + exp(-abs(q.y) / 0.034) * exp(-abs(q.x) / (uPix * 0.9));
+        float sp = glare(q, 0.034);
         surf = mix(vec3(0.62, 0.78, 1.28), vec3(1.5, 0.95, 0.45), uGold) * uPoint * (core + (halo + sp * 0.012) * (1.0 - big));
       }
       tSurf = 1e9;
@@ -619,7 +826,7 @@ void main() {
       float spic = exp(-alt / (0.16 + 0.75 * f3 * f3)) * (0.5 + 0.9 * f3);
       float tall = mix(0.45, 2.3, smoothstep(6.0, 45.0, dist - R));
       float loops = smoothstep(0.56, 0.78, f1 * 0.62 + f2 * 0.38 + 0.10 * exp(-alt)) * exp(-alt / tall);
-      prom = vec3(1.0, 0.24, 0.10) * (spic * 2.4 + loops * 2.2 * (0.3 + 1.2 * f3)) * ahead;
+      prom = vec3(1.0, 0.24, 0.10) * (spic * 2.4 + loops * 2.2 * (0.3 + 1.2 * f3)) * ahead * mix(0.18, 1.0, smoothstep(1.5, 8.0, dist - R));
       glow = (exp(-alt / 0.9) * 0.55 + 0.05 * exp(-alt / 5.0)) * ahead;
     }
     float far = 0.030 / (1.0 + pow(alt / (R * 0.22), 2.0)) * smoothstep(3.0, 30.0, dist - R);
@@ -648,11 +855,11 @@ void main() {
       vec3 p = ro + rd * t;
       vec2 e = plasma(p);
       float sigma = e.x * 0.085 * uDensity;
-      vec3 src = plasmaRamp(e.y) * (0.10 + 3.6 * e.y * e.y * e.y);
+      vec3 src = plasmaRamp(e.y) * (0.045 + 4.5 * pow(e.y, 3.7));
       if (uTrailCount > 0) {
         vec3 d = p - uTrail[0].xyz;
         float q = dot(d, d);
-        src += vec3(0.75, 0.92, 1.35) * uPulse * (1.5 / (q + 0.9)) * (0.25 + 0.5 * e.x);
+        src += vec3(0.75, 0.92, 1.35) * uPulse * (0.85 / (q + 0.55)) * (0.18 + 0.5 * e.x);
         for (int j = 0; j < 3; j++) {
           vec3 fd = p - uFlash[j].xyz;
           src += vec3(1.1, 0.9, 0.75) * uFlash[j].w * (1.5 / (dot(fd, fd) + 0.7)) * (0.25 + 0.5 * e.x);
@@ -781,6 +988,8 @@ uniform float uShimmer;
 uniform vec4 uGal[${GALAXIES}];
 uniform vec4 uGalShape[${GALAXIES}];
 uniform float uGalGain;
+uniform vec4 uHost;
+uniform vec4 uHostShape;
 uniform float uStars;
 uniform float uHaze;
 uniform sampler2D uNeb;
@@ -818,6 +1027,34 @@ vec3 galaxy(vec3 d, vec4 g, vec4 s, float foot) {
   return ((blue * (0.16 + 1.55 * smoothArm * clump) + hii) * disk * lane * 1.7 + gold * bulge) * s.w;
 }
 
+vec3 host(vec3 d, vec4 g, vec4 s, float foot) {
+  float c = dot(d, g.xyz);
+  if (c < 0.05) return vec3(0.0);
+  vec3 e1 = normalize(cross(g.xyz, vec3(0.13, 0.97, 0.21)));
+  vec3 e2 = cross(g.xyz, e1);
+  vec2 k = rot2(s.x) * (vec2(dot(d, e1), dot(d, e2)) / c / g.w);
+  k.y /= s.y;
+  float r = length(k);
+  if (r > 1.6) return vec3(0.0);
+  float lod = foot / g.w * 128.0;
+  vec4 a = n3l(vec3(k * 0.55, 0.31), log2(max(1.0, lod * 0.55)));
+  vec4 b = n3l(vec3(k * 1.7 + a.ra * 0.12, 0.62), log2(max(1.0, lod * 1.7)));
+  vec4 e = n3l(vec3(k * 5.3 + b.ra * 0.10, 0.17), log2(max(1.0, lod * 5.3)));
+  float phase = 2.0 * atan(k.y, k.x) + 6.4 * log(r + 0.05) + s.x * 3.0 + (a.r - 0.5) * 2.4 + (b.a - 0.5) * 1.1;
+  float arm = 0.5 + 0.5 * cos(phase);
+  float inner = 0.5 + 0.5 * cos(phase + 0.95);
+  float disk = exp(-r * 2.7) * smoothstep(1.5, 0.7, r + (a.a - 0.5) * 0.5);
+  float cloud = 0.25 + 1.9 * smoothstep(0.35, 0.75, b.r * 0.55 + e.a * 0.45);
+  float dust = smoothstep(0.55, 0.95, inner + (b.a - 0.5) * 0.7 + (e.r - 0.5) * 0.5) * smoothstep(0.05, 0.22, r);
+  vec3 young = vec3(0.50, 0.68, 1.30) * pow(arm, 2.2) * cloud;
+  vec3 old = vec3(1.0, 0.70, 0.42) * (0.20 + 0.25 * b.r);
+  vec3 knots = vec3(1.25, 0.32, 0.36) * smoothstep(0.70, 0.88, e.r) * pow(arm, 1.5) * 1.8;
+  vec3 col = (young + old + knots) * disk * 1.5;
+  col *= mix(vec3(1.0), vec3(0.34, 0.24, 0.17), dust * 0.85);
+  col += vec3(1.0, 0.68, 0.36) * exp(-pow(length(k * vec2(1.0, mix(1.0, s.y, 0.6))) * 11.0, 0.72)) * 3.0;
+  return col * s.w;
+}
+
 vec3 background(vec3 d, float foot) {
   vec3 c = starfield(d, max(foot, uPix * 0.72), uPix * 0.72) * uStars;
   if (uHaze > 0.0) {
@@ -828,6 +1065,7 @@ vec3 background(vec3 d, float foot) {
     c += (vec3(0.055, 0.050, 0.075) * band * (0.35 + wisp) + vec3(0.030, 0.012, 0.016) * wisp * h2.r) * uHaze;
   }
   if (uGalGain > 0.0) for (int i = 0; i < ${GALAXIES}; i++) c += galaxy(d, uGal[i], uGalShape[i], foot) * uGalGain;
+  if (uHostShape.w > 0.0) c += host(d, uHost, uHostShape, foot);
   if (uNebGain > 0.0) {
     float z = dot(d, uNebF);
     if (z > 0.0) {
@@ -846,7 +1084,7 @@ vec3 background(vec3 d, float foot) {
       float base = max(uSrcParam.x, uPix * 0.95);
       float norm = base * base / (w * w);
       vec2 q = vec2(dot(d, uR) - dot(uSrc, uR), dot(d, uU) - dot(uSrc, uU));
-      float sp = exp(-abs(q.x) / 0.034) * exp(-abs(q.y) / (uPix * 0.9)) + exp(-abs(q.y) / 0.034) * exp(-abs(q.x) / (uPix * 0.9));
+      float sp = glare(q, 0.034);
       c += vec3(0.62, 0.78, 1.28) * uSrcParam.y * (exp(-th * th / (w * w)) * norm + 0.0022 / (1.0 + pow(th / 0.010, 2.0)) + sp * 0.012 * uSrcParam.z);
     }
   }
@@ -948,7 +1186,7 @@ class SkyWorld {
       uShadow: { value: 0 }, uShimmer: { value: 0 },
       uGal: { value: gal.map((g) => new T.Vector4(...g.d, g.size)) },
       uGalShape: { value: gal.map((g) => new T.Vector4(g.pa, g.incl, g.spiral, g.gain)) },
-      uGalGain: { value: 1 }, uStars: { value: 1 }, uHaze: { value: 1 },
+      uGalGain: { value: 1 }, uHost: { value: new T.Vector4(0, 0, 1, 1) }, uHostShape: { value: new T.Vector4(2.4, 0.62, 1, 0) }, uStars: { value: 1 }, uHaze: { value: 1 },
       uNeb: { value: null }, uNebF: { value: new T.Vector3() }, uNebR: { value: new T.Vector3() }, uNebU: { value: new T.Vector3() },
       uNebTan: { value: new T.Vector2(1, 1) }, uNebGain: { value: 0 },
       uSrc: { value: new T.Vector3() }, uSrcParam: { value: new T.Vector3() },
@@ -966,6 +1204,8 @@ class SkyWorld {
     u.uShadow.value = s.lens.shadow;
     u.uShimmer.value = s.lens.shimmer;
     u.uGalGain.value = s.galaxies;
+    u.uHostShape.value.w = s.host.gain;
+    if (s.host.gain > 0) u.uHost.value.set(...s.host.dir, s.host.size);
     u.uStars.value = s.stars;
     u.uHaze.value = s.haze;
     u.uNebGain.value = s.nebula ? 1 : 0;
@@ -1311,12 +1551,14 @@ function whiteFromSamples(samples) {
 }
 });
 __def("src/worlds/bench.js", (__exp) => {
-Object.defineProperties(__exp, Object.getOwnPropertyDescriptors({ get PRISM() { return PRISM; }, get WALL_Z() { return WALL_Z; }, get SHUTTER_Z() { return SHUTTER_Z; }, get SHUTTER_TOP() { return SHUTTER_TOP; }, get SHUTTER_DEPTH() { return SHUTTER_DEPTH; }, get OPENING() { return OPENING; }, get SLIT() { return SLIT; }, get NOTE() { return NOTE; }, get FAN() { return FAN; }, get sunVector() { return sunVector; }, get bench() { return bench; } }));
+Object.defineProperties(__exp, Object.getOwnPropertyDescriptors({ get PRISM() { return PRISM; }, get MULLIONS() { return MULLIONS; }, get RIDE() { return RIDE; }, get WALL_Z() { return WALL_Z; }, get SHUTTER_Z() { return SHUTTER_Z; }, get SHUTTER_TOP() { return SHUTTER_TOP; }, get SHUTTER_DEPTH() { return SHUTTER_DEPTH; }, get OPENING() { return OPENING; }, get SLIT() { return SLIT; }, get NOTE() { return NOTE; }, get FAN() { return FAN; }, get sunVector() { return sunVector; }, get bench() { return bench; } }));
 const { RAD } = __req("src/physics/constants.js");
 const { prismPlanes, tracePrism, sellmeier, dispersionFan, angularDispersion, minimumDeviation, skewIndex, whiteFromSamples } = __req("src/physics/prism.js");
 const { spectralSamples } = __req("src/physics/spectrum.js");
 
-const PRISM = { side: 5.2, height: 12, bevel: 0.13 };
+const PRISM = { side: 5.6, height: 6.6, bevel: 0.15 };
+const MULLIONS = [-54, -14];
+const RIDE = 0.27;
 const WALL_Z = -64;
 const SHUTTER_Z = -57;
 const SHUTTER_TOP = 46;
@@ -1359,15 +1601,15 @@ function bench({ glass, incidence, apex, sunAz, sunEl, designEl }) {
     y + reachBack * tanEl,
     through[1] + perp[1] * offset - flat[1] * reachBack,
   ];
-  const mid = originAt(0, PRISM.height * 0.42);
+  const mid = originAt(0, PRISM.height * RIDE);
   const samples = spectralSamples(FAN);
   const white = whiteFromSamples(samples);
   const sumY = samples.reduce((s, q) => s + q.xyz[1], 0);
   const fan = samples.map((q) => {
     const n = sellmeier(glass, q.nm);
     const centre = tracePrism(mid, dir, prism.planes, n);
-    const lo = tracePrism(originAt(-beamHalf * 0.92, PRISM.height * 0.42), dir, prism.planes, n);
-    const hi = tracePrism(originAt(beamHalf * 0.92, PRISM.height * 0.42), dir, prism.planes, n);
+    const lo = tracePrism(originAt(-beamHalf * 0.92, PRISM.height * RIDE), dir, prism.planes, n);
+    const hi = tracePrism(originAt(beamHalf * 0.92, PRISM.height * RIDE), dir, prism.planes, n);
     const clean = [centre, lo, hi].every((r) => r.transmitted && r.internalReflections === 0 && r.planesHit[1] < 3);
     const rgb = linearRgb(q.xyz).map((v, k) => v / sumY / white[k]);
     if (!clean) return { nm: q.nm, n, lit: 0, e: [0, 0], d: [1, 0], half: 0.01, rgb, dir: null };
@@ -1408,12 +1650,14 @@ const linearRgb = ([x, y, z]) => [
 });
 __def("src/director.js", (__exp) => {
 Object.defineProperties(__exp, Object.getOwnPropertyDescriptors({ get SUN_AZ() { return SUN_AZ; }, get SUN_EL() { return SUN_EL; }, get SOURCE_AZ() { return SOURCE_AZ; }, get dirAzEl() { return dirAzEl; }, get cross() { return cross; }, get dot() { return dot; }, get norm() { return norm; }, get lin() { return lin; }, get basisFor() { return basisFor; }, get SOURCE_BASIS() { return SOURCE_BASIS; }, get SUN() { return SUN; }, get NEBULA_UNIT() { return NEBULA_UNIT; }, get LENS_AZ() { return LENS_AZ; }, get LENS_LENGTH() { return LENS_LENGTH; }, get BEAM() { return BEAM; }, get SCATTER() { return SCATTER; }, get DEFAULTS() { return DEFAULTS; }, get direct() { return direct; }, get LOG_SCALE() { return LOG_SCALE; } }));
+const { photonAt } = __req("src/photon.js");
 const { DURATION, glide, track, smooth, smoother, window01, segmentAt, phaseIndexAt } = __req("src/timeline.js");
 const { clamp, mix, RAD } = __req("src/physics/constants.js");
 const { trackedWalk } = __req("src/physics/star.js");
+const { imagePositions } = __req("src/physics/lens.js");
 const { STAR_R, TRAIL } = __req("src/worlds/star.js");
 const { SUBLENSES } = __req("src/worlds/sky.js");
-const { bench, WALL_Z, OPENING, SHUTTER_TOP } = __req("src/worlds/bench.js");
+const { bench, WALL_Z, OPENING, SHUTTER_TOP, SHUTTER_Z, SLIT } = __req("src/worlds/bench.js");
 
 const SUN_AZ = -22;
 const SUN_EL = 7;
@@ -1442,10 +1686,10 @@ const SOURCE_BASIS = basisFor(SOURCE_AZ, 0);
 const SUN = dirAzEl(SUN_AZ, SUN_EL);
 
 const AZ = glide([[0, 242], [9, 236], [14.5, 230], [18, 226], [25, 223], [30.8, 226], [36, 226], [42.5, 226], [46, 214], [49.5, 183], [51.2, 122], [53, 54], [56, 60], [60, 64], [63.5, 55], [67, 14], [70.5, -9], [76, -16], [85, -21], [88.2, -14], [89.6, 1], [91, 7], [93, 8], [95, 6], [98, 2], [104, 0]], 0.9);
-const EL = glide([[0, 10], [7, 4], [10, 14], [12, 2], [14.5, -2], [18, 0], [24, 2], [30.8, 0], [42.5, 0], [49.5, -2], [53, -9], [57, -3], [61, 1], [67, 4], [70.5, 3], [76, -2], [80, -6], [83.5, 4], [85.5, 6.5], [87, 3], [88.2, -9], [89.3, -27], [90.6, -34], [92.5, -29], [95, -25], [98, -28], [100.5, -30.5], [104, -31]], 0.9);
+const EL = glide([[0, 10], [7, 4], [10, 14], [12, 2], [14.5, -2], [18, 0], [24, 2], [30.8, 0], [42.5, 0], [49.5, -2], [53, -9], [57, -3], [61, 1], [67, 4], [70.5, 3], [76, -2], [80, -6], [83.5, 4], [85.5, 6.5], [87, 3], [88.2, -9], [89.3, -27], [90.6, -36], [92.5, -35], [95, -34], [98, -36], [100.5, -36.5], [104, -36.5]], 0.9);
 const ROLL = glide([[0, -7], [8, 3], [12, -5], [18, 0], [25, 3], [30.8, 0], [42, 0], [49, -4], [53, 5], [60, -3], [67, 0], [76, 2], [80, -3], [85, 0], [104, 0]], 1.0);
 const HFOV = glide([[0, 66], [14, 70], [18, 68], [32, 62], [36, 54], [49, 54], [53, 56], [67, 60], [71, 60], [80, 66], [87, 62], [90, 52], [94, 44], [98, 45], [104, 45]], 1.0);
-const EXPOSURE = glide([[0, 0.8], [2, 1.0], [9, 1.0], [10.6, 1.1], [12, 0.85], [15, 0.85], [17, 0.95], [32, 1.0], [89, 1.0], [94, 1.18], [104, 1.24]], 0.4);
+const EXPOSURE = glide([[0, 0.8], [2, 1.0], [9, 1.0], [10.6, 1.1], [12, 0.85], [15, 0.85], [17, 0.95], [32, 1.0], [89, 1.0], [94, 1.36], [104, 1.52]], 0.4);
 
 const ALT = glide([[0, -33], [6, -20], [9, -7], [10.7, 0.1], [12.2, 2.1], [14.5, 4.6]], 0.6);
 const METERS_PER_UNIT = 5.8e7;
@@ -1463,20 +1707,20 @@ const LENS_LENGTH = 0.225;
 const BEAM = { impact: 1.0, before: 60, after: 160, softness: 0.55 };
 const BEAM_GAP = glide([[49, 2.2], [50.6, 1.5], [52, 0.5], [53, 0.12]], 0.4);
 const BEAM_S = glide([[48, 5], [49.5, 7], [51, 15], [53, 40], [56, 80]], 0.5);
-const BEAM_X = glide([[49, 1.5], [49.9, 1.05], [50.6, 0.45], [51.3, 0.10], [52, -0.22], [52.6, -0.66], [53.2, -0.72]], 0.25);
-const PULSE_S = track([[45, -60], [47.4, -9], [48.5, 0], [49.8, 8], [51, 24], [52.3, 75], [53.6, 170]]);
+const BEAM_X = glide([[48.2, 0.02], [48.7, -0.24], [49.2, -0.52], [49.8, -0.60], [50.6, -0.42], [51.3, -0.14], [52, -0.30], [52.6, -0.50], [53.2, -0.52]], 0.3);
+const PULSE_S = track([[45, -60], [47.4, -9], [48.5, -0.2], [49.8, 4], [51, 24], [52.3, 75], [53.6, 170]]);
 
-const COM_D = glide([[49, 6.3], [51, 4.9], [52.4, 3.35], [53.5, 2.72], [57, 2.25], [59.4, 1.52], [61.5, 0.80], [64, 0.66], [66, 0.74], [68, 1.35], [70.5, 3.0]], 0.7);
+const COM_D = glide([[49, 6.3], [51, 4.9], [52.4, 3.35], [53.5, 2.72], [57, 2.25], [59.4, 1.54], [61.5, 0.93], [64, 0.84], [66, 0.88], [68, 1.40], [70.5, 3.0]], 0.7);
 const COM_AZ = glide([[49, 46], [52.6, 46], [55, 46], [57.5, 46], [60, 59], [62.5, 55], [64.5, 54], [67, 46], [68.5, 56], [70.5, 74]], 0.7);
 const COM_EL = glide([[49, -12.9], [52.8, -12.9], [57, -7], [60, 0], [63, 1.5], [66, -1], [68, -7], [70.5, -14]], 0.7);
 const AIR_H = glide([[66, 5.62], [67, 5.5], [68.5, 4.78], [69.7, 4.12], [70.8, 3.55], [72.4, 2.95], [74.5, 2.56], [76.5, 2.18], [78, 1.66], [79.3, 1.20], [80.4, 0.985], [81.6, 0.80], [83.2, 0.60], [85, 0.44], [87, 0.36], [89, 0.34]], 0.6);
 const AIR_MARGIN = glide([[66, 1.0], [68.5, 0.5], [70, 2.0], [71.5, 4.2], [74, 5.0], [77, 4.0]], 0.7);
 const AIR_PSI = glide([[75, 7.4], [76.5, 4.4], [78, 1.55], [79.2, 0.50], [80.4, 0.20], [82, 0.105], [84, 0.045], [86, 0.018], [88.6, 0]], 0.5);
 const AIR_GAIN = glide([[66, 15], [71, 13], [75, 10], [77.5, 8.5], [79.5, 7.5], [81, 6.6], [85, 5.6], [88, 5.2]], 0.8);
-const ROOM_X = glide([[85, -28], [86.5, -27], [88, -23], [89.4, -17], [90.8, -9], [92.5, -2], [95, 4], [98, 11], [100.5, 15], [104, 16]], 0.8);
-const ROOM_Y = glide([[85, 62], [86.5, 61], [88, 56], [89.4, 47], [90.8, 33], [92.5, 21], [95, 17], [98, 27], [100.5, 36], [104, 39.5]], 0.8);
-const ROOM_Z = glide([[84.5, -112], [85.5, -86], [86.5, -52], [87.4, -18], [88.4, 12], [89.4, 30], [90.8, 36], [92.5, 32], [95, 31], [98, 42], [100.5, 54], [104, 59]], 0.7);
-const ROOM_FOCUS = glide([[85, 90], [88, 80], [90, 62], [91.5, 45], [93, 36], [95, 34], [98, 50], [100.5, 66], [104, 71]], 0.6);
+const ROOM_X = glide([[85, -28], [86.5, -27], [88, -23], [89.4, -17], [90.8, -8], [92.5, 0], [95, 9], [98, 14.5], [100.5, 17], [104, 17.5]], 0.8);
+const ROOM_Y = glide([[85, 62], [86.5, 61], [88, 56], [89.4, 47], [90.8, 32], [92.5, 22], [95, 22], [98, 31], [100.5, 39], [104, 41.5]], 0.8);
+const ROOM_Z = glide([[84.5, -112], [85.5, -86], [86.5, -52], [87.4, -18], [88.4, 12], [89.4, 30], [90.8, 34], [92.5, 28], [95, 28], [98, 37], [100.5, 46], [104, 49]], 0.7);
+const ROOM_FOCUS = glide([[85, 90], [88, 80], [90, 62], [91.5, 45], [93, 36], [95, 36], [98, 48], [100.5, 58], [104, 60]], 0.6);
 const PLANET = 6360;
 const SUN_FLAT = norm([dirAzEl(SUN_AZ, 0)[0], 0, dirAzEl(SUN_AZ, 0)[2]]);
 
@@ -1617,13 +1861,10 @@ function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom: 1 }, a
   const starAng = 3.48e9 / (nebR * NEBULA_UNIT);
   const starPower = mix(60, 26, smooth(18, 24, t));
   if (t > 15.2 && t < 50) {
-    const reach = nebD ** 0.6;
-    const px = orbit(lin([1, nebAt], [0.34 * reach, film0.F], [0.10 * reach, film0.R], [-0.035 * reach, film0.U]), nebZoom, nb);
     s.nebula = {
       cam: nebPos, d: nebR, front: FRONT(t), g: params.scatteringG, dust: params.dustLoad, rv: params.extinctionRv, hardness: params.hardness, gain: 1.0,
       stars: smooth(16.6, 18.6, t) * 0.9,
       star: { ang: starAng, power: t < 17.9 || t >= 32 ? 0 : starPower },
-      pulse: { power: window01(18.5, 20, 30, 31.6, t), b: px, a: lin([1, px], [0.55, nb.F], [-0.10, nb.R], [0.045, nb.U]) },
       offscreen: t >= 32,
     };
   }
@@ -1644,11 +1885,12 @@ function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom: 1 }, a
   const thetaE = Math.sqrt(lensLength / lensDist) * lensOn;
   s.sky = {
     lens: {
-      dir: norm(lin([-1, lensPos])), dist: lensDist, thetaE, subE: 0.0085 * lensOn, shadow: 0.2 * thetaE, shimmer: lensOn, length: lensLength,
+      dir: norm(lin([-1, lensPos])), dist: lensDist, thetaE, subE: 0.0052 * lensOn, shadow: 0.2 * thetaE, shimmer: lensOn, length: lensLength,
       sub: subOrbit.map((q) => { const a = q.a + q.w * (t - 40); return [q.r * thetaE * Math.cos(a), q.r * thetaE * Math.sin(a)]; }),
     },
     stars: t < 12 ? smooth(10.8, 12, t) * 0.55 : 1,
-    galaxies: smooth(32, 36, t) * (1 - smooth(52, 56, t) * 0.7),
+    galaxies: smooth(34.4, 37, t) * (1 - smooth(52, 56, t) * 0.7),
+    host: { gain: 0, dir: toStar, size: 1 },
     haze: smooth(32, 36, t) * mix(1, 0.35, smooth(50, 53, t)),
     nebula: null,
     source: { dir: toStar, ang: starAng, power: t >= 32 && t < 54 ? starPower * mix(1, 1.25, smooth(33, 36, t)) : 0, spikes: 1 },
@@ -1660,13 +1902,16 @@ function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom: 1 }, a
     const need = Math.min(1.35 * Math.max(tan[0], tan[1] * 1.3), 2.75 / Math.max(nebR, 0.1));
     s.nebula.view = { F: toStar, R, U: cross(R, toStar), tan: [need, need] };
     s.sky.nebula = s.nebula.view;
+    const size = 4.4 / Math.max(nebR, 1);
+    s.sky.host = { size, gain: 0.42 * smooth(32.4, 35.0, t), dir: norm(lin([1, toStar], [0.42 * size, R], [0.16 * size, s.nebula.view.U])) };
   }
+  let pulseHead = null;
   if (t > 43.5 && t < 54) {
     const pts = [];
     const near = BEAM_S(t) * along;
     const screenX = (q) => { const p = lin([1, beamAt(q)], [-1, lensPos]); return Math.atan2(dot(p, b.R), dot(p, b.F)); };
     const early = PULSE_S(t);
-    const handoff = smooth(49.0, 50.0, t);
+    const handoff = smooth(48.3, 49.2, t);
     const aim = mix(screenX(early), Math.atan(BEAM_X(t) * tan[0]), handoff);
     let ride = early;
     if (handoff > 0) {
@@ -1676,6 +1921,7 @@ function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom: 1 }, a
       ride = (lo + hi) / 2;
     }
     const head = ride;
+    s.ride = ride;
     const lit = smooth(43.5, 46.5, t) * (1 - smooth(52.15, 52.65, t));
     const tail = mix(6, BEAM_GAP(t) * 0.95, along);
     const qs = [];
@@ -1693,6 +1939,8 @@ function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom: 1 }, a
       const clear = smooth(0.15, 1.6, Math.hypot(...p));
       pts.push([...p, clear * lit * (0.06 * smooth(-60, -30, q) * (1 - smooth(110, 160, q)) + 2.6 * bead)]);
     }
+    const h = lin([1, beamAt(head)], [-1, lensPos]);
+    pulseHead = [...h, 0.8 * smooth(43.5, 46, t) * smooth(0.15, 1.6, Math.hypot(...h))];
     s.thread = { points: pts, color: [1.0, 0.93, 0.82], width: 0.012 };
   }
   if (t > 49.6 && t < 72) {
@@ -1724,7 +1972,7 @@ function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom: 1 }, a
       fog: 0.55 * Math.exp(-(((h - 9.6) / 0.55) ** 2)), cover: 0, spikes: 1 - smooth(2.0, 1.4, AIR_H(t)), localSun: params.sunElevation - psi / RAD,
     };
     s.sky.sun.power *= 1 - smooth(66.6, 67.4, t);
-    s.sky.stars *= 1 - smooth(2.3, 1.5, AIR_H(t));
+    s.sky.stars *= (1 - smooth(2.3, 1.5, AIR_H(t))) * (1 - 0.72 * smooth(66.8, 68.6, t));
   }
   if (t > 84.4) {
     const b0 = bench({ glass: params.glass, incidence: params.incidence, apex: params.apex, sunAz: SUN_AZ, sunEl: Math.max(2.5, params.sunElevation), designEl: SUN_EL });
@@ -1739,10 +1987,43 @@ function direct(tIn, { params = DEFAULTS, rig = { yaw: 0, pitch: 0, zoom: 1 }, a
     s.room = {
       bench: b0, cam, focus: focus * rig.zoom, aperture: mix(0.10, 0.22, smooth(89, 93, t)) * (1 - 0.45 * smooth(97, 100, t)),
       sunE: [1.0, mix(0.90, 0.72, warm), mix(0.78, 0.42, warm)].map((v) => v * 74 * day * mix(0.42, 1, adapt)), skyLow: [2.2, 1.5, 0.95].map((v) => v * mix(1, 1.7, adapt)), skyHigh: [0.42, 0.72, 1.30].map((v) => v * mix(1, 1.7, adapt)),
-      ambient: [0.105, 0.086, 0.074].map((v) => v * mix(0.5, 1, adapt)), dust: mix(0.00022, 0.00012, smooth(90.5, 94, t)) * smooth(85.6, 87.4, t), motes: 2.2 * smooth(85.8, 87.2, t),
+      ambient: [0.105, 0.088, 0.076].map((v) => v * mix(0.5, 1, adapt) * mix(1, 1.9, smooth(91, 95, t))), dust: mix(0.00022, 0.00012, smooth(90.5, 94, t)) * smooth(85.6, 87.4, t), motes: 2.2 * smooth(85.8, 87.2, t),
+      beam: mix(0.34, 1, smooth(89.4, 91.5, t)), spectrum: mix(0.05, 1, smooth(91.55, 93.1, t)),
     };
     if (s.air) s.air.visible = seesWindow(cam, b, tan);
   }
+  let beam = null;
+  if (s.room && t > 84.85) {
+    const { ray, dir } = s.room.bench;
+    const hit = ray.points[1];
+    beam = (d) => lin([1, hit], [-d, dir], [-1, s.room.cam]);
+    beam.seen = (d) => {
+      const at = lin([1, hit], [-d, dir]);
+      const c = s.room.cam;
+      if (at[2] > SHUTTER_Z || c[2] < SHUTTER_Z) return 1;
+      const f = (SHUTTER_Z - c[2]) / (at[2] - c[2]);
+      const x = c[0] + f * (at[0] - c[0]);
+      const y = c[1] + f * (at[1] - c[1]);
+      return Math.max(0.05, smooth(SHUTTER_TOP - 1.5, SHUTTER_TOP + 1.5, y), 1 - smooth(SLIT * 0.8, SLIT * 1.8, Math.abs(x - s.room.bench.slitX)));
+    };
+    beam.fan = s.room.bench.fan.filter((q) => q.dir);
+    beam.after = (q, x) => lin([1, [q.e[0], hit[1], q.e[1]]], [Math.min(x, (hit[1] - 0.5) / Math.max(1e-3, -q.dir[1])), q.dir], [-1, s.room.cam]);
+  }
+  let beamHead = pulseHead && t < 52.42 ? pulseHead : null;
+  if (t < 14.2 && s.star) {
+    const p = lin([1, s.star.trail[0]], [-1, s.star.cam]);
+    beamHead = [...p, 0.75 * smooth(0.3, 1.4, t) * Math.exp(-Math.max(0, Math.hypot(...p) - 6) * 0.05)];
+  }
+  const image = (q) => {
+    const from = lin([-LENS_D(q), dirAzEl(SOURCE_AZ + LENS_AZ(q) + params.lensShift, LENS_EL(q))]);
+    const mass = norm(lin([-1, from]));
+    const star = norm(lin([1, SOURCE_BASIS.F], [-NEB_X(q), SOURCE_BASIS.R], [-NEB_Y(q), SOURCE_BASIS.U]));
+    const across = lin([1, star], [-dot(star, mass), mass]);
+    const beta = Math.atan2(Math.hypot(...across), dot(star, mass));
+    const [outer] = imagePositions(beta, Math.sqrt(lensLength / LENS_D(q)) * smooth(31.4, 33.2, q));
+    return norm(lin([1, s.sky.lens.dir], [Math.cos(outer) - 1, mass], [Math.sin(outer), norm(across)]));
+  };
+  s.photon = photonAt(t, { ...film0, tan, image: t >= 32 && t < 46.2 ? image : null, beam, beamHead });
   s.scale = scaleAt(t, s, rig);
   return s;
 }
@@ -1816,109 +2097,6 @@ const extinctionRgb = (rv = 3.1) => RGB_WAVELENGTHS.map((nm) => extinctionRatio(
 
 function stromgrenRadius(ionizingRate, density, alphaB = 2.6e-13) {
   return Math.cbrt((3 * ionizingRate) / (4 * Math.PI * density * density * alphaB));
-}
-});
-__def("src/physics/lens.js", (__exp) => {
-Object.defineProperties(__exp, Object.getOwnPropertyDescriptors({ get schwarzschildRadius() { return schwarzschildRadius; }, get deflectionAngle() { return deflectionAngle; }, get einsteinRadius() { return einsteinRadius; }, get imagePositions() { return imagePositions; }, get signedMagnification() { return signedMagnification; }, get totalMagnification() { return totalMagnification; }, get sourceFromImage() { return sourceFromImage; }, get lensJacobian() { return lensJacobian; }, get parity() { return parity; }, get tangentialStretch() { return tangentialStretch; }, get radialStretch() { return radialStretch; }, get integrateNullDeflection() { return integrateNullDeflection; }, get bentPath() { return bentPath; } }));
-const { C, G } = __req("src/physics/constants.js");
-
-const schwarzschildRadius = (mass) => (2 * G * mass) / (C * C);
-const deflectionAngle = (mass, impact) => (4 * G * mass) / (C * C * impact);
-
-function einsteinRadius(mass, dLens, dSource, dLensSource = dSource - dLens) {
-  return Math.sqrt(((4 * G * mass) / (C * C)) * (dLensSource / (dLens * dSource)));
-}
-
-function imagePositions(beta, thetaE) {
-  const root = Math.sqrt(beta * beta + 4 * thetaE * thetaE);
-  return [(beta + root) / 2, (beta - root) / 2];
-}
-
-function signedMagnification(theta, thetaE) {
-  const q = (thetaE / theta) ** 4;
-  return 1 / (1 - q);
-}
-
-function totalMagnification(u) {
-  const v = Math.abs(u);
-  return (v * v + 2) / (v * Math.sqrt(v * v + 4));
-}
-
-function sourceFromImage([x, y], lenses) {
-  let bx = x;
-  let by = y;
-  for (const l of lenses) {
-    const dx = x - l.x;
-    const dy = y - l.y;
-    const r2 = dx * dx + dy * dy + 1e-18;
-    bx -= (l.thetaE * l.thetaE * dx) / r2;
-    by -= (l.thetaE * l.thetaE * dy) / r2;
-  }
-  return [bx, by];
-}
-
-function lensJacobian(p, lenses, h = 1e-5) {
-  const xp = sourceFromImage([p[0] + h, p[1]], lenses);
-  const xm = sourceFromImage([p[0] - h, p[1]], lenses);
-  const yp = sourceFromImage([p[0], p[1] + h], lenses);
-  const ym = sourceFromImage([p[0], p[1] - h], lenses);
-  return [
-    [(xp[0] - xm[0]) / (2 * h), (yp[0] - ym[0]) / (2 * h)],
-    [(xp[1] - xm[1]) / (2 * h), (yp[1] - ym[1]) / (2 * h)],
-  ];
-}
-
-function parity(p, lenses) {
-  const j = lensJacobian(p, lenses);
-  return Math.sign(j[0][0] * j[1][1] - j[0][1] * j[1][0]);
-}
-
-function tangentialStretch(theta, thetaE) {
-  return 1 / Math.abs(1 - (thetaE / theta) ** 2);
-}
-
-function radialStretch(theta, thetaE) {
-  return 1 / Math.abs(1 + (thetaE / theta) ** 2);
-}
-
-function integrateNullDeflection(impactInRs, steps = 40000) {
-  const b = impactInRs * 2;
-  const dphi = (2 * Math.PI) / steps;
-  let u = 0;
-  let v = 1 / b;
-  let phi = 0;
-  const acc = (x) => 3 * x * x - x;
-  while (phi < 4 * Math.PI) {
-    const k1u = v;
-    const k1v = acc(u);
-    const k2u = v + 0.5 * dphi * k1v;
-    const k2v = acc(u + 0.5 * dphi * k1u);
-    const k3u = v + 0.5 * dphi * k2v;
-    const k3v = acc(u + 0.5 * dphi * k2u);
-    const k4u = v + dphi * k3v;
-    const k4v = acc(u + dphi * k3u);
-    const next = u + (dphi / 6) * (k1u + 2 * k2u + 2 * k3u + k4u);
-    const nextV = v + (dphi / 6) * (k1v + 2 * k2v + 2 * k3v + k4v);
-    if (next > 0.5) return Infinity;
-    if (next <= 0 && phi > 0.1) {
-      const f = u / (u - next);
-      return phi + f * dphi - Math.PI;
-    }
-    u = next;
-    v = nextV;
-    phi += dphi;
-  }
-  return NaN;
-}
-
-function bentPath({ impact, deflection, before, after, softness, count = 48 }) {
-  const pts = [];
-  for (let i = 0; i <= count; i++) {
-    const s = -before + ((before + after) * i) / count;
-    const y = impact - (deflection / 2) * (s + Math.sqrt(s * s + softness * softness)) ;
-    pts.push([s, y]);
-  }
-  return pts;
 }
 });
 __def("src/physics/comet.js", (__exp) => {
@@ -2484,7 +2662,7 @@ class Post {
 }
 });
 __def("src/gl/thread.js", (__exp) => {
-Object.defineProperties(__exp, Object.getOwnPropertyDescriptors({ get Thread() { return Thread; } }));
+Object.defineProperties(__exp, Object.getOwnPropertyDescriptors({ get Thread() { return Thread; }, get Spark() { return Spark; } }));
 const { HEAD } = __req("src/gl/common.js");
 
 const T = globalThis.THREE;
@@ -2584,10 +2762,75 @@ class Thread {
     this.uniforms.uColor.value.fromArray(s.color);
   }
 }
+
+const SPARK_VERT = `
+precision highp float;
+in vec3 position;
+uniform mat4 uViewProj;
+uniform vec3 uHead;
+uniform vec2 uJit;
+uniform float uSize;
+void main() {
+  vec4 c = uViewProj * vec4(uHead, 1.0);
+  c.xy -= uJit * c.w;
+  gl_Position = c.w > 0.0 ? c : vec4(9.0, 9.0, 9.0, 1.0);
+  gl_PointSize = uSize;
+}`;
+
+const SPARK_FRAG = `
+out vec4 o;
+uniform vec3 uColor;
+uniform float uPower;
+uniform float uBurst;
+uniform float uSize;
+uniform float uK;
+uniform float uPure;
+void main() {
+  vec2 q = (gl_PointCoord - 0.5) * uSize / uK;
+  float r = length(q);
+  vec2 a = abs(q);
+  float core = 11.0 * exp(-r * r / 9.0) + 0.60 * exp(-r / 6.5) + 0.080 * exp(-r / 24.0);
+  float ray = exp(-a.x / 26.0) * exp(-a.y / 0.8) + exp(-a.y / 26.0) * exp(-a.x / 0.8);
+  float bloom = 6.0 * exp(-r * r / 60.0) + 0.75 * exp(-r / 26.0) + 0.9 * ray;
+  float rim = smoothstep(uSize / uK * 0.5, uSize / uK * 0.32, r);
+  vec3 cool = mix(uColor, vec3(0.80, 0.90, 1.12), 0.35 * (1.0 - uPure));
+  o = vec4((mix(cool, vec3(1.0), exp(-r / 5.0) * (1.0 - 0.85 * uPure)) * (core + 0.35 * ray) * uPower + uColor * bloom * uBurst) * rim, 1.0);
+}`;
+
+class Spark {
+  constructor(shared) {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(3), 3));
+    this.uniforms = {
+      uViewProj: { value: new T.Matrix4() }, uHead: { value: new T.Vector3() }, uJit: shared.uJit, uSize: { value: 200 }, uK: { value: 1 },
+      uColor: { value: new T.Vector3(1, 1, 1) }, uPower: { value: 1 }, uBurst: { value: 0 }, uPure: { value: 0 },
+    };
+    const m = new T.RawShaderMaterial({
+      glslVersion: T.GLSL3, vertexShader: SPARK_VERT, fragmentShader: HEAD + SPARK_FRAG, uniforms: this.uniforms, depthTest: false, depthWrite: false,
+      blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
+    });
+    const points = new T.Points(g, m);
+    points.frustumCulled = false;
+    this.scene = new T.Scene();
+    this.scene.add(points);
+  }
+
+  update(s, viewProj, height) {
+    const u = this.uniforms;
+    u.uViewProj.value.copy(viewProj);
+    u.uHead.value.set(s.head[0], s.head[1], s.head[2]);
+    u.uK.value = height / 804;
+    u.uSize.value = Math.min(500, 230 * u.uK.value);
+    u.uColor.value.fromArray(s.color);
+    u.uPower.value = s.power;
+    u.uBurst.value = s.burst;
+    u.uPure.value = s.pure ?? 0;
+  }
+}
 });
 __def("src/worlds/nebula.js", (__exp) => {
 Object.defineProperties(__exp, Object.getOwnPropertyDescriptors({ get NEBULA_BOX() { return NEBULA_BOX; }, get NebulaWorld() { return NebulaWorld; } }));
-const { CAMERA, HASH, NOISE, SEGMENT } = __req("src/gl/common.js");
+const { CAMERA, HASH, NOISE } = __req("src/gl/common.js");
 const { pass, volume } = __req("src/gl/passes.js");
 const { extinctionRgb } = __req("src/physics/nebula.js");
 const { mulberry32 } = __req("src/physics/constants.js");
@@ -2654,7 +2897,8 @@ void main() {
   float evap = smoothstep(0.17, 0.0, f) * 0.22;
   dust = max(dust, solid * 13.0);
   gas = gas * (1.0 - solid * 0.9) + skin * 2.1 + evap;
-  float edge = smoothstep(B, B * 0.72, max(max(abs(p.x), abs(p.y)), abs(p.z))) * smoothstep(B * 1.05, B * 0.70, r);
+  float ragged = r + (n3(dir * 0.62 + 0.19).r - 0.5) * 1.75 + (n3(dir * 0.21 + 0.6).a - 0.5) * 0.9 + (fil2 - 0.5) * 0.5;
+  float edge = smoothstep(B, B * 0.90, r) * smoothstep(B * 0.94, B * 0.52, ragged);
   o = vec4(gas * edge, dust * edge, 1.0, solid * edge);
 }`;
 
@@ -2683,7 +2927,6 @@ const MARCH = `
 ${CAMERA}
 ${HASH}
 ${NOISE}
-${SEGMENT}
 out vec4 o;
 uniform sampler3D uVol;
 uniform vec3 uCam;
@@ -2694,8 +2937,6 @@ uniform float uG;
 uniform float uDust;
 uniform float uGain;
 uniform vec4 uStar;
-uniform vec3 uPulseA, uPulseB;
-uniform float uPulse;
 uniform float uHard;
 const float B = ${NEBULA_BOX.toFixed(2)};
 const vec3 HA = vec3(1.0, 0.155, 0.060);
@@ -2715,9 +2956,6 @@ void main() {
   vec3 starT = vec3(1.0);
   float ts = max(0.0, -dot(ro, rd));
   bool passed = ts < t0;
-  vec2 seg = segmentClosest(ro, rd, uPulseA, uPulseB);
-  vec3 segT = vec3(1.0);
-  bool segDone = seg.x < t0;
   if (t1 > t0) {
     int steps = int(uSteps);
     float len = t1 - t0;
@@ -2758,10 +2996,6 @@ void main() {
         vec3 amb = vec3(0.10, 0.030, 0.018) * dust * 0.035 * front;
         vec3 sig = uKappa * (dust * 5.6 + gas * 0.16);
         vec3 src = em * 3.3 + sc + amb;
-        if (uPulse > 0.0) {
-          vec3 q = p - uPulseB;
-          src += vec3(1.0, 0.95, 0.88) * uPulse * (gas * 0.5 + dust) * 0.0030 / (dot(q, q) + 0.0010);
-        }
         vec3 T0 = exp(-tau);
         vec3 dT = 1.0 - exp(-sig * dt);
         col += T0 * src * dT / max(sig, vec3(1e-3));
@@ -2769,11 +3003,9 @@ void main() {
       }
       t += dt;
       if (!passed && t > ts) { passed = true; starT = exp(-tau); }
-      if (!segDone && t > seg.x) { segDone = true; segT = exp(-tau); }
       if (tau.r > 6.5) break;
     }
     if (!passed) starT = exp(-tau);
-    if (!segDone) segT = exp(-tau);
   }
   if (uStar.w > 0.0) {
     vec3 c = normalize(-ro);
@@ -2783,16 +3015,9 @@ void main() {
       float core = exp(-th * th / (w * w));
       vec2 q = vec2(dot(rd, uR) - dot(c, uR), dot(rd, uU) - dot(c, uU));
       float halo = 0.0022 / (1.0 + pow(th / 0.010, 2.0));
-      float sp = exp(-abs(q.x) / 0.034) * exp(-abs(q.y) / (uPix * 0.9)) + exp(-abs(q.y) / 0.034) * exp(-abs(q.x) / (uPix * 0.9));
+      float sp = glare(q, 0.034);
       col += vec3(0.62, 0.78, 1.28) * starT * uStar.w * (core + halo + sp * 0.012);
     }
-  }
-  if (uPulse > 0.0) {
-    vec3 q = ro + rd * seg.x;
-    vec3 on = mix(uPulseA, uPulseB, seg.y);
-    float d = length(q - on);
-    float w = 0.00022 + seg.x * uPix * 0.8;
-    col += vec3(1.0, 0.97, 0.90) * segT * uPulse * (pow(seg.y, 3.0) * 1.6 * exp(-d * d / (w * w)) + pow(seg.y, 16.0) * (7.0 * exp(-d * d / (w * w * 2.0)) + 0.16 * exp(-d / (w * 7.0))));
   }
   o = vec4(col * uGain, dot(exp(-tau), vec3(0.2126, 0.7152, 0.0722)));
 }`;
@@ -2866,7 +3091,7 @@ class NebulaWorld {
     this.uniforms = {
       ...shared, uVol: { value: lit.texture }, uCam: { value: new T.Vector3() }, uSteps: { value: 72 }, uFront: { value: 9 }, uKappa: kappa,
       uG: { value: 0.6 }, uDust: { value: 1 }, uGain: { value: 1 }, uStar: { value: new T.Vector4() },
-      uPulseA: { value: new T.Vector3() }, uPulseB: { value: new T.Vector3() }, uPulse: { value: 0 }, uHard: { value: 1 },
+      uHard: { value: 1 },
     };
     this.material = pass(MARCH, this.uniforms, { blend: 'over' });
     this.probeMaterial = pass(MARCH, this.uniforms);
@@ -2910,9 +3135,6 @@ class NebulaWorld {
     u.uGain.value = s.gain;
     u.uHard.value = s.hardness;
     u.uStar.value.set(s.star.ang, 0, 0, s.star.power);
-    u.uPulse.value = s.pulse.power;
-    u.uPulseA.value.fromArray(s.pulse.a);
-    u.uPulseB.value.fromArray(s.pulse.b);
     u.uKappa.value.set(...extinctionRgb(s.rv));
     this.starUniforms.uGain.value = s.stars;
   }
@@ -3209,7 +3431,7 @@ void main() {
         }
         vec4 nz = n3(vec3(u * 1.25 + r * 0.02) - vec3(0.0, uTime * 0.01, 0.0));
         float fil = n3(u * 3.4 + vec3(r * 0.05 - uTime * 0.10)).a;
-        float shell = 0.05 * smoothstep(0.35, 0.75, nz.r);
+        float shell = 0.034 * smoothstep(0.35, 0.75, nz.r);
         dens = (dens * (0.30 + 1.7 * smoothstep(0.35, 0.75, fil)) + shell) / (r * r + 0.12);
         acc += dens * lit * dt * (vec3(1.0, 0.90, 0.74) * hgB + vec3(0.10, 0.26, 0.26));
       }
@@ -3241,17 +3463,17 @@ void main() {
   vec3 p = position * uBox + drift * uTime - uCam;
   p = mod(p + uBox * 0.5, uBox) - uBox * 0.5;
   float z = length(p);
-  float edge = smoothstep(uBox * 0.5, uBox * 0.34, z) * smoothstep(0.10, 0.32, z);
+  float edge = smoothstep(uBox * 0.5, uBox * 0.34, z) * smoothstep(0.45, 1.3, z);
   vec3 dir = p / z;
   float mu = dot(dir, uSunDir);
   float hg = 0.4 + 2.4 / pow(1.0 + 0.55 - 1.483 * mu, 1.5) * 0.45;
-  float rad = 0.0012 + 0.0044 * aRand.w * aRand.w * aRand.w;
+  float rad = 0.0010 + 0.0027 * aRand.w * aRand.w * aRand.w;
   float core = rad / z * uPxPerRad;
   float coc = 0.0040 * abs(1.0 / z - 1.0 / uFocus) * uPxPerRad;
   float size = sqrt(core * core + coc * coc + 0.8);
   float tumble = uTime * (0.8 + 3.2 * aRand.y) + aRand.z * 40.0;
   float spec = pow(max(0.0, cos(tumble)), 60.0) * step(0.45, aRand.x);
-  float lum = (0.9 * hg + 26.0 * spec) * core * core / (size * size) * edge;
+  float lum = (0.8 * hg + 17.0 * spec) * core * core / (size * size) * edge;
   vec3 tint = mix(vec3(1.0, 0.84, 0.62), vec3(0.74, 0.92, 1.1), step(0.55, aRand.y));
   vCol = vec4(tint * lum * uAmount * 1.7, 1.0);
   vSharp = clamp(size, 1.0, 60.0);
@@ -3542,11 +3764,11 @@ float cloudDensity(vec3 p, bool fine, float lod) {
     vec4 e = n3l(M2 * q * 1.9 + c.xyz * 0.12, lod - 1.48);
     vec4 w = n3l(M3 * q * 5.3 + e.xyz * 0.10, lod);
     float hh = smoothstep(1.2, 2.6, h);
-    float er = (1.0 - c.b) * 0.30 + (1.0 - e.b) * 0.24 + (1.0 - w.b) * 0.15;
+    float er = (1.0 - c.b) * 0.30 + (1.0 - e.b) * 0.21 + (1.0 - w.b) * 0.10;
     float under = c.b * 0.22 + e.b * 0.16;
     d -= mix(under, er, 0.35 + 0.65 * hh) * (1.0 - d * 0.62);
   } else d -= 0.15 * (1.0 - d * 0.62);
-  return clamp(d * 3.2, 0.0, 1.0);
+  return clamp(d * 3.2, 0.0, 1.0) * smoothstep(0.0, 0.13, d);
 }
 `;
 
@@ -3623,7 +3845,7 @@ vec2 sphere(vec3 p, vec3 d, float h) {
   return vec2(min(t0, t1), max(t0, t1));
 }
 vec3 upAt(vec3 p) { return normalize(p + vec3(0.0, RP, 0.0)); }
-vec3 multi(float h, float mu) { return texture(uMulti, vec2(mu * 0.5 + 0.5, sqrt(clamp(h, 0.0, 100.0) / 100.0))).rgb; }
+vec3 multi(float h, float mu) { return texture(uMulti, vec2(mu * 0.5 + 0.5, sqrt(clamp(h, 0.0, 100.0) / 100.0))).rgb * mix(0.12, 1.0, smoothstep(-0.10, 0.11, mu)); }
 float phaseR(float c) { return 3.0 / (16.0 * PI) * (1.0 + c * c); }
 float phaseM(float c) {
   const float g = ${f(A.mieG)};
@@ -3747,14 +3969,8 @@ void main() {
   float off = length(rd - uSun * cs);
   float wide = max(0.0048, uPix);
   vec2 sp = vec2(dot(rd - uSun * cs, uR), dot(rd - uSun * cs, uU));
-  float spike = 0.0;
-  for (int i = 0; i < 3; i++) {
-    float an = 0.35 + float(i) * PI / 3.0;
-    vec2 ax = vec2(cos(an), sin(an));
-    float across = abs(dot(sp, vec2(-ax.y, ax.x)));
-    spike += exp(-across / max(uPix * 1.2, 0.0009)) * exp(-off / 0.05) * uSpikes;
-  }
-  vec3 sunDisc = cs > 0.0 ? vec3(1.0, 0.95, 0.88) * uSunDisc * (300.0 * smoothstep(wide + uPix, wide - uPix, off) + 0.8 * exp(-off / 0.0075) + 0.022 * exp(-off / 0.05) + 0.5 * spike) : vec3(0.0);
+  float spike = glare(sp, 0.036) * uSpikes;
+  vec3 sunDisc = cs > 0.0 ? vec3(1.0, 0.95, 0.88) * uSunDisc * (60.0 * smoothstep(wide + uPix, wide - uPix, off) + 5.0 * exp(-off * off / 0.00012) + 0.8 * exp(-off / 0.0075) + 0.012 * exp(-off / 0.045) + 0.30 * spike) : vec3(0.0);
   if (top.y <= 0.0 || top.x > 1e8) { o = vec4(sunDisc * uGain, 1.0); return; }
   float t0 = max(0.0, top.x);
   vec2 g = sphere(ro, rd, 0.0);
@@ -3779,7 +3995,9 @@ void main() {
       trans *= 1.0 - a;
     }
   }
-  vec3 col = back * Th + L;
+  float space = smoothstep(80.0, 900.0, h0);
+  vec3 graded = max(mix(vec3(dot(L, vec3(0.2126, 0.7152, 0.0722))), L, 1.45), vec3(0.0)) * vec3(0.72, 0.98, 1.30);
+  vec3 col = back * Th + mix(L, graded, space);
   vec3 beyond = Th * trans;
   if (!ground) col += sunDisc * beyond;
 
@@ -3790,8 +4008,8 @@ void main() {
       vec3 q = ro + rd * tc;
       vec3 s1 = vec3(q.x * 0.6 + q.z * 0.8, 0.0, q.z * 0.6 - q.x * 0.8);
       vec4 w = n3(s1 * vec3(0.006, 1.0, 0.012));
-      float fib = n3(vec3(s1.x * 0.011 + w.r * 0.35, 0.3, s1.z * 0.085 + w.a * 0.5)).r * 0.6 + n3(vec3(s1.x * 0.034, 0.8, s1.z * 0.30 + w.r)).a * 0.4;
-      float dens = smoothstep(0.50, 0.84, fib + (w.g - 0.45) * 0.42) * uCirrus;
+      float fib = n3(vec3(s1.x * 0.009 + w.r * 0.45, 0.3, s1.z * 0.050 + w.a * 0.9)).r * 0.62 + n3(vec3(s1.x * 0.026 + w.a * 0.3, 0.8, s1.z * 0.17 + w.r * 1.3)).r * 0.26 + n3(vec3(s1.x * 0.06, 0.1, s1.z * 0.55 + w.g * 1.7)).r * 0.12;
+      float dens = pow(smoothstep(0.40, 0.86, fib + (w.g - 0.45) * 0.50), 1.5) * uCirrus;
       float slant = 1.0 / max(0.10, abs(dot(upAt(q), rd)));
       float a = (1.0 - exp(-dens * 0.11 * min(slant, 6.0))) * smoothstep(0.0, 3.0, tc) * smoothstep(260.0, 60.0, tc);
       vec3 st = sunT(9.6, dot(upAt(q), uSun));
@@ -3823,6 +4041,7 @@ void main() {
       float grow = 2.05 / float(N);
       float t = a + (0.05 + grow * a) * dn;
       bool dense = false;
+      float entry = 0.0;
       for (int i = 0; i < N * 2; i++) {
         if (t > b) break;
         float dt = 0.045 + grow * t;
@@ -3831,6 +4050,7 @@ void main() {
         if (!dense) {
           if (cloudDensity(p, false, 0.0) <= 0.0) { t += dt * 2.2; continue; }
           dense = true;
+          entry = t;
           t = max(a, t - dt * 1.4);
           p = ro + rd * t;
         }
@@ -3838,7 +4058,7 @@ void main() {
         d *= smoothstep(0.02, 0.35, t);
         float here = t;
         t += dt;
-        if (d <= 0.003) { if (cloudDensity(p, false, 0.0) <= 0.0) dense = false; continue; }
+        if (d <= 0.003) { if (here > entry && cloudDensity(p, false, 0.0) <= 0.0) dense = false; continue; }
         float tau = 0.0;
         int LN = int(uLightSteps);
         float s = 0.0;
@@ -3856,7 +4076,7 @@ void main() {
         float powder = 1.0 - exp(-sg * 0.55 - lt * 0.7);
         vec3 Ls = sunc * (exp(-lt) * ph * mix(0.55, 1.0, powder) + 0.52 * exp(-lt * 0.32) * ph2 + 0.30 * exp(-lt * 0.10) * ph3) * 3.0;
         float hf = smoothstep(1.0, 6.0, h);
-        vec3 amb = amb1 * mix(0.55, 1.7, hf) + sunc * vec3(0.030, 0.020, 0.013) * (1.0 - hf);
+        vec3 amb = amb1 * vec3(0.92, 1.08, 1.32) * mix(0.95, 2.3, hf) + sunc * vec3(0.020, 0.014, 0.010) * (1.0 - hf);
         vec3 S = (Ls + amb) * 0.99;
         float a1 = exp(-sg * dt);
         float w = ct * (1.0 - a1);
@@ -4039,6 +4259,16 @@ function drawNotebook(sunAz, sunEl) {
     g.restore();
   };
 
+  const rich = (parts, x, y, style = `${ink}0.80)`) => {
+    let at = x;
+    for (const [s, size, dy = 0, pad = 0] of parts) {
+      text(s, at + pad, y + dy, size, { style });
+      g.font = `italic ${size}px "Instrument Serif", serif`;
+      at += pad + g.measureText(s).width;
+    }
+    return at;
+  };
+
   for (let i = 0; i < 2600; i++) {
     g.fillStyle = `rgba(120,92,52,${0.012 + 0.03 * r()})`;
     g.fillRect(r() * W, r() * H, 1 + r() * 3, 1 + r() * 2);
@@ -4120,19 +4350,10 @@ function drawNotebook(sunAz, sunEl) {
     text(s.scale, x, s.y + below + 34, 30, { align: 'center', style: `${sepia}0.85)` });
   });
 
-  text('θ² = 4GM/c² · D', 96, 1130, 40, { style: `${ink}0.7)` });
-  text('ls', 356, 1142, 24, { style: `${ink}0.7)` });
-  text('/ D', 372, 1130, 40, { style: `${ink}0.7)` });
-  text('l', 424, 1142, 24, { style: `${ink}0.7)` });
-  text('D', 440, 1130, 40, { style: `${ink}0.7)` });
-  text('s', 466, 1142, 24, { style: `${ink}0.7)` });
-  text('σ  ∝  λ', 96, 1196, 40, { style: `${ink}0.7)` });
-  text('−4', 204, 1178, 26, { style: `${ink}0.7)` });
-  text('blue sky, red dusk', 246, 1196, 34, { style: `${sepia}0.75)` });
-  text('β = F', 96, 1262, 40, { style: `${ink}0.7)` });
-  text('rad', 178, 1274, 24, { style: `${ink}0.7)` });
-  text('/ F', 214, 1262, 40, { style: `${ink}0.7)` });
-  text('grav', 262, 1274, 24, { style: `${ink}0.7)` });
+  rich([['θ', 50], ['2', 28, -18, 3], ['=  4GM', 50, 0, 14], ['/ c', 50, 0, 6], ['2', 28, -18, 3], ['·  D', 50, 0, 12], ['ls', 28, 13, 2], ['/ D', 50, 0, 8], ['l', 28, 13, 2], ['D', 50, 0, 6], ['s', 28, 13, 2]], 92, 1126);
+  const after = rich([['σ  ∝  λ', 50], ['−4', 30, -20, 4]], 92, 1202);
+  text('blue sky, red dusk', after + 34, 1202, 40, { style: `${sepia}0.8)` });
+  rich([['β  =  F', 50], ['rad', 28, 13, 3], ['/ F', 50, 0, 10], ['grav', 28, 13, 3]], 92, 1278);
 
   const b = bench({ glass: 'N-SF11', incidence: 0, apex: 60, sunAz, sunEl, designEl: sunEl });
   const marks = [420, 450, 480, 510, 540, 580, 620, 680];
@@ -4214,7 +4435,7 @@ const { pass, target } = __req("src/gl/passes.js");
 const { GLASS } = __req("src/physics/prism.js");
 const { spectralSamples, xyzToLinearSrgb } = __req("src/physics/spectrum.js");
 const { whiteFromSamples } = __req("src/physics/prism.js");
-const { PRISM, WALL_Z, SHUTTER_Z, SHUTTER_TOP, SHUTTER_DEPTH, OPENING, SLIT, NOTE, FAN } = __req("src/worlds/bench.js");
+const { PRISM, MULLIONS, WALL_Z, SHUTTER_Z, SHUTTER_TOP, SHUTTER_DEPTH, OPENING, SLIT, NOTE, FAN } = __req("src/worlds/bench.js");
 const { drawNotebook } = __req("src/worlds/notebook.js");
 
 const T = globalThis.THREE;
@@ -4228,6 +4449,7 @@ const float SZ = ${f(SHUTTER_Z)};
 const float STOP = ${f(SHUTTER_TOP)};
 const float SDEP = ${f(SHUTTER_DEPTH)};
 const vec4 OPEN = vec4(${f(OPENING.x0)}, ${f(OPENING.x1)}, ${f(OPENING.y0)}, ${f(OPENING.y1)});
+const vec2 MX = vec2(${MULLIONS.map(f).join(', ')});
 const vec2 NC = vec2(${f(NOTE.x)}, ${f(NOTE.z)});
 const vec2 NH = vec2(${f(NOTE.halfW)}, ${f(NOTE.halfD)});
 const float NYC = ${f(Math.cos(NOTE.yaw))};
@@ -4293,6 +4515,7 @@ ${COMMON}
 uniform float uBatch;
 uniform vec4 uMap;
 uniform float uPower;
+uniform vec2 uSpan;
 out vec3 vC;
 void main() {
   int id = gl_VertexID;
@@ -4310,7 +4533,7 @@ void main() {
   float rr = 0.00465 * sqrt(h1.y), an = 2.0 * PI * h1.z;
   vec3 d = -normalize(uSun + sx * rr * cos(an) + sy * rr * sin(an));
   vec3 sp = vec3(uSlitX + (r2.x * 2.0 - 1.0) * uSlit, 0.0, SZ);
-  sp.y = 6.6 + r2.y * 14.6;
+  sp.y = uSpan.x + r2.y * uSpan.y;
   vec3 o = sp;
   gl_Position = vec4(9.0, 9.0, 0.0, 1.0);
   gl_PointSize = 1.0;
@@ -4384,6 +4607,7 @@ uniform float uTanEl;
 uniform sampler2D uCaustic;
 uniform vec4 uMap;
 uniform float uCausticGain;
+uniform float uSlitGain;
 uniform sampler2D uPageTex;
 
 float panes(vec3 p, out float below) {
@@ -4392,8 +4616,8 @@ float panes(vec3 p, out float below) {
   vec2 w = p.xy + s * dz;
   float pen = 0.00465 * abs(dz) / abs(uSun.z) + 0.05;
   float v = bar(w.x, 0.5 * (OPEN.x + OPEN.y), 0.5 * (OPEN.y - OPEN.x), pen) * bar(w.y, 0.5 * (OPEN.z + OPEN.w), 0.5 * (OPEN.w - OPEN.z), pen);
-  v *= 1.0 - bar(w.x, OPEN.x + 24.0, 1.1, pen);
-  v *= 1.0 - bar(w.x, OPEN.x + 48.0, 1.1, pen);
+  v *= 1.0 - bar(w.x, MX.x, 1.1, pen);
+  v *= 1.0 - bar(w.x, MX.y, 1.1, pen);
   v *= 1.0 - bar(w.y, 50.0, 1.5, pen);
   v *= 1.0 - bar(w.y, 77.0, 1.0, pen);
   float ds = SZ - p.z;
@@ -4401,7 +4625,7 @@ float panes(vec3 p, out float below) {
   float pn = 0.00465 * abs(ds) / abs(uSun.z) + 0.03;
   below = p.z > SZ ? 1.0 - smoothstep(STOP - pn, STOP + pn, q.y) : 0.0;
   float slit = bar(q.x, uSlitX, uSlit, pn);
-  return v * mix(1.0, slit, below);
+  return v * mix(1.0, slit * uSlitGain, below);
 }
 float shaft(vec3 p) { float b; return panes(p, b); }
 float prismShadow(vec3 p) {
@@ -4510,8 +4734,8 @@ Hit hitRoom(vec3 ro, vec3 rd) {
     if (min(pa.x, pb.x) < NH.x + 0.4 && max(pa.x, pb.x) > -NH.x - 0.4 && min(pa.y, pb.y) < NH.y + 0.4 && max(pa.y, pb.y) > -NH.y - 0.4) {
       float t0 = max(tp, 1e-3), last = t0;
       bool was = false;
-      for (int i = 0; i <= 16; i++) {
-        float tt = mix(t0, t, float(i) / 16.0);
+      for (int i = 0; i <= 28; i++) {
+        float tt = mix(t0, t, float(i) / 28.0);
         vec3 s = ro + rd * tt;
         vec2 q = toPage(s.xz);
         bool in1 = onPage(q) && s.y < pageH(q);
@@ -4565,8 +4789,8 @@ Hit hitRoom(vec3 ro, vec3 rd) {
       float mid = 0.5 * (OPEN.z + STOP), sh = 0.5 * (STOP - OPEN.z);
       box(ro, rd, vec3(0.5 * (OPEN.x - 3.0 + sl), mid, SZ), vec3(0.5 * (sl - OPEN.x + 3.0), sh, SDEP * 0.5), h, 10);
       box(ro, rd, vec3(0.5 * (OPEN.y + 3.0 + sr), mid, SZ), vec3(0.5 * (OPEN.y + 3.0 - sr), sh, SDEP * 0.5), h, 10);
-      box(ro, rd, vec3(OPEN.x + 24.0, cy, WZ - 1.0), vec3(1.1, hh, 1.6), h, 11);
-      box(ro, rd, vec3(OPEN.x + 48.0, cy, WZ - 1.0), vec3(1.1, hh, 1.6), h, 11);
+      box(ro, rd, vec3(MX.x, cy, WZ - 1.0), vec3(1.1, hh, 1.6), h, 11);
+      box(ro, rd, vec3(MX.y, cy, WZ - 1.0), vec3(1.1, hh, 1.6), h, 11);
       box(ro, rd, vec3(cx, 50.0, WZ - 1.0), vec3(hw, 1.5, 1.8), h, 11);
       box(ro, rd, vec3(cx, 77.0, WZ - 1.0), vec3(hw, 1.0, 1.4), h, 11);
       box(ro, rd, vec3(cx, 0.6, WZ + 3.0), vec3(hw + 5.0, 0.6, 6.0), h, 11);
@@ -4607,7 +4831,7 @@ vec3 skyFill(vec3 p, vec3 n) {
   float r2 = dot(d, d);
   d /= sqrt(r2);
   float up = max(dot(n, d) * 0.86 + 0.14, 0.0) * max(-d.z, 0.0) * 3700.0 / (r2 + 900.0);
-  return mix(uSkyHigh, uSkyLow, 0.45) * up * 0.32;
+  return mix(uSkyHigh, uSkyLow, 0.45) * up * 0.60;
 }
 float contact(vec3 p, vec3 n) {
   float ao = 1.0;
@@ -4668,8 +4892,8 @@ vec3 windowGloss(vec3 p, vec3 r, float rough) {
   vec3 q = p + r * t;
   float w = 0.4 + rough * t;
   float a = bar(q.x, 0.5 * (OPEN.x + OPEN.y), 0.5 * (OPEN.y - OPEN.x), w) * bar(q.y, 0.5 * (STOP + OPEN.w), 0.5 * (OPEN.w - STOP), w);
-  a *= 1.0 - 0.9 * bar(q.x, OPEN.x + 24.0, 1.1, w) * clamp(1.6 / w, 0.0, 1.0);
-  a *= 1.0 - 0.9 * bar(q.x, OPEN.x + 48.0, 1.1, w) * clamp(1.6 / w, 0.0, 1.0);
+  a *= 1.0 - 0.9 * bar(q.x, MX.x, 1.1, w) * clamp(1.6 / w, 0.0, 1.0);
+  a *= 1.0 - 0.9 * bar(q.x, MX.y, 1.1, w) * clamp(1.6 / w, 0.0, 1.0);
   a *= 1.0 - 0.9 * bar(q.y, 50.0, 1.5, w) * clamp(1.6 / w, 0.0, 1.0);
   a *= 1.0 - 0.9 * bar(q.y, 77.0, 1.0, w) * clamp(1.6 / w, 0.0, 1.0);
   float slit = bar(q.x, uSlitX, uSlit, w * 0.6) * bar(q.y, 0.5 * (OPEN.z + STOP), 0.5 * (STOP - OPEN.z), w) * clamp(uSlit * 2.0 / w, 0.0, 1.0);
@@ -4798,12 +5022,27 @@ vec3 faceDust(vec3 p, vec3 n) {
   return e * g * 0.010;
 }
 
-vec3 glass(vec3 ro, vec3 rd, float t, vec3 n) {
+vec3 rounded(vec3 p, vec3 rd, vec3 n) {
+  vec3 m = vec3(0.0);
+  for (int i = 0; i < 11; i++) {
+    vec4 q = uPlanes[i];
+    m += q.xyz * exp(-abs(q.w - dot(q.xyz, p)) / 0.045);
+  }
+  m = normalize(m);
+  return dot(m, rd) < -0.04 ? m : n;
+}
+
+vec3 glass(vec3 ro, vec3 rd, float t, vec3 face) {
   vec3 p = ro + rd * t;
+  vec3 n = rounded(p, rd, face);
   float ci = -dot(rd, n);
   float R0 = fresnelR(ci, 1.0, index(560.0));
   vec3 col = R0 * radiance(p + n * 1e-3, reflect(rd, n));
-  col += faceDust(p, n);
+  col += faceDust(p, face);
+  float rim = 1.0 - smoothstep(0.90, 0.999, dot(n, face));
+  vec3 hv = normalize(uSun - rd);
+  col += uSunE * shaft(p) * (rim * 0.05 + 0.5 * pow(max(dot(n, hv), 0.0), 90.0)) * (0.05 + R0);
+  col += rim * R0 * uSkyLow * 0.8;
   int L = int(uLambdas);
   float jitter = fract(uSeed * 0.61803398875);
   for (int i = 0; i < L; i++) {
@@ -4893,7 +5132,7 @@ void main() {
           float haze = 0.35 + 1.3 * n3(p * 0.030 + vec3(uTime * 0.006, -uTime * 0.003, 0.0)).r;
           acc += v * haze * prismShadow(p) * mix(7.0, 2.0, smoothstep(8.0, 40.0, p.y));
         }
-        vol += uSunE * acc * (hi - lo) * 0.25;
+        vol += uSunE * acc * uSlitGain * (hi - lo) * 0.25;
       }
     }
     vol *= ph;
@@ -4962,10 +5201,10 @@ void main() {
   float r = 0.012 * (0.5 + seed.w) / z * uPxPerRad;
   float size = max(1.0, 0.7 + r + coc);
   float tw = 0.45 + 0.55 * sin(t * (1.0 + 3.0 * seed.x) + seed.y * 40.0);
-  gl_PointSize = min(size * 2.0, 60.0);
+  gl_PointSize = min(size * 2.6, 44.0);
   vSoft = clamp(1.2 / size, 0.02, 1.0);
   float area = 0.012 * 0.012 * (0.5 + seed.w) / (z * z) * uPxPerRad * uPxPerRad;
-  vC = L * uMote * tw * area / (size * size);
+  vC = L * uMote * tw * area / (size * size) / (1.0 + pow(size / 7.0, 2.0));
 }`;
 
 const MOTE_FRAG = `
@@ -4974,7 +5213,7 @@ in float vSoft;
 out vec4 o;
 void main() {
   float r = length(gl_PointCoord * 2.0 - 1.0);
-  float a = smoothstep(1.0, 1.0 - max(vSoft, 0.16), r);
+  float a = exp(-r * r * 3.6) * smoothstep(1.0, 0.8, r) * 1.7;
   o = vec4(vC * a, 1.0);
 }`;
 
@@ -5000,7 +5239,7 @@ class RoomWorld {
       uSunE: { value: new T.Vector3() }, uSkyLow: { value: new T.Vector3() }, uSkyHigh: { value: new T.Vector3() }, uAmb: { value: new T.Vector3() },
       uFanA: { value: Array.from({ length: FAN }, () => new T.Vector4()) }, uFanB: { value: Array.from({ length: FAN }, () => new T.Vector4()) },
       uBeam: { value: new T.Vector4() }, uBeamDir: { value: new T.Vector4() }, uTanEl: { value: 0.1 }, uCaustic: { value: null }, uMap: { value: new T.Vector4(CAUSTIC.x, CAUSTIC.z, CAUSTIC.size, 0) },
-      uCausticGain: { value: 1 }, uPageTex: { value: this.page },
+      uCausticGain: { value: 1 }, uSlitGain: { value: 1 }, uPageTex: { value: this.page },
     };
     this.uniforms = {
       ...shared, ...common, ...light, uCam: { value: new T.Vector3() }, uLens: { value: new T.Vector2() }, uFocus: { value: 50 }, uLambdas: { value: 6 }, uVol: { value: 16 }, uDust: { value: 0 }, uStride: { value: 2 },
@@ -5008,7 +5247,7 @@ class RoomWorld {
     this.material = pass(FRAG, this.uniforms, { blend: 'over' });
 
     this.size = 0;
-    this.photonUniforms = { ...common, uMap: light.uMap, uBatch: { value: 0 }, uPower: { value: 1 } };
+    this.photonUniforms = { ...common, uMap: light.uMap, uBatch: { value: 0 }, uPower: { value: 1 }, uSpan: { value: new T.Vector2(6.6, 14.6) } };
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(new Uint8Array(BATCH), 1));
     g.boundingSphere = new T.Sphere(new T.Vector3(), 1e9);
@@ -5084,7 +5323,7 @@ class RoomWorld {
     u.uAmb.value.fromArray(s.ambient);
     b.fan.forEach((q, i) => {
       u.uFanA.value[i].set(q.e[0], q.e[1], q.d[0], q.d[1]);
-      u.uFanB.value[i].set(q.rgb[0] * q.lit, q.rgb[1] * q.lit, q.rgb[2] * q.lit, q.half);
+      u.uFanB.value[i].set(...q.rgb.map((v) => v * q.lit * s.spectrum), q.half);
     });
     u.uBeam.value.set(b.through[0], b.through[1], b.silhouette[0], b.silhouette[1]);
     u.uBeamDir.value.set(b.flat[0], b.flat[1], b.perp[0], b.perp[1]);
@@ -5098,12 +5337,14 @@ class RoomWorld {
     u.uDust.value = s.dust;
     this.moteUniforms.uAperture.value = s.aperture;
     this.moteUniforms.uMote.value = s.motes;
+    this.photonUniforms.uSpan.value.set(56 * b.tanEl - 0.4, PRISM.height + 10 * b.tanEl + 0.8);
+    u.uSlitGain.value = s.beam;
     this.photons(b, quality.photons, film ? quality.photons : 1, quality.causticMap);
     const emitted = Math.max(1, this.batches) * BATCH;
-    const area = 2 * SLIT * 14.6 * Math.abs(b.dir[2]);
+    const area = 2 * SLIT * this.photonUniforms.uSpan.value.y * Math.abs(b.dir[2]);
     const texel = (CAUSTIC.size / this.size) ** 2;
     this.photonUniforms.uPower.value = 1;
-    u.uCausticGain.value = (area / emitted / texel);
+    u.uCausticGain.value = s.spectrum * area / emitted / texel;
   }
 }
 });
@@ -5112,7 +5353,7 @@ Object.defineProperties(__exp, Object.getOwnPropertyDescriptors({ get QUALITY() 
 const { Screen, target } = __req("src/gl/passes.js");
 const { bakeNoise } = __req("src/gl/noise.js");
 const { Post } = __req("src/gl/post.js");
-const { Thread } = __req("src/gl/thread.js");
+const { Thread, Spark } = __req("src/gl/thread.js");
 const { StarWorld } = __req("src/worlds/star.js");
 const { NebulaWorld } = __req("src/worlds/nebula.js");
 const { SkyWorld } = __req("src/worlds/sky.js");
@@ -5185,6 +5426,8 @@ class Engine {
     this.air = await step('Filling the sky', () => new AirWorld(this.shared, this.screen));
     this.room = await step('Polishing the prism', () => new RoomWorld(this.shared, this.screen, { az: SUN_AZ, el: SUN_EL }));
     this.thread = new Thread(this.shared);
+    this.trail = new Thread(this.shared);
+    this.spark = new Spark(this.shared);
   }
 
   resize(width, height, scale = 1) {
@@ -5290,7 +5533,20 @@ class Engine {
     }
     if (s.room) this.drawRoom(s);
     if (s.comet) this.drawComet(s);
+    if (s.photon) this.drawPhoton(s.photon);
     return s;
+  }
+
+  drawPhoton(p) {
+    const size = Math.hypot(p.head[0], p.head[1], p.head[2]);
+    if (p.points.length > 1 && p.power > 0.002) {
+      const points = p.points.map(([x, y, z, g]) => [x, y, z, g * p.power * 2.4]);
+      this.trail.update({ points, color: p.color, width: 0.0021 * size * (this.state?.tan?.[1] ?? 0.25) * 4 }, this.viewProj, [2 / this.w, 2 / this.h]);
+      this.drawScene(this.trail.scene, this.hdr);
+    }
+    this.spark.update(p, this.viewProj, this.h);
+    this.drawScene(this.spark.scene, this.hdr);
+    p.split?.forEach((q) => this.drawPhoton(q));
   }
 
   drawComet(s) {
@@ -5513,12 +5769,12 @@ function telemetry(state, params, probe = {}) {
     out.equation = 'n₁ sin θ₁ = n₂ sin θ₂ ,  n² = 1 + Σ Bλ² / (λ² − C)';
     if (b) {
       row('Glass', b.glass);
-      row('n at 440 / 588 / 656 nm', [440, 587.56, 656.27].map((w) => r2(sellmeier(b.glass, w), 4)).join(' / '));
+      row('n, 440 / 588 / 656', [440, 587.56, 656.27].map((w) => r2(sellmeier(b.glass, w), 4)).join(' / '));
       row('Incidence θ₁', `${r2(b.incidenceDeg, 1)}°`);
       if (b.transmitted) {
         row('Deviation δ', `${r2(b.deviationDeg, 1)}°`);
         row('Minimum deviation', `${r2(b.minimumDeviationDeg, 1)}°`);
-        row('Dispersion Δθ, 380–740 nm', `${r2(b.dispersionDeg)}°`);
+        row('Dispersion Δθ, visible', `${r2(b.dispersionDeg)}°`);
         row('Fresnel transmission', `${(b.throughput * 100).toFixed(0)} %`);
       } else {
         row('Critical angle', `${r2(deg(Math.asin(1 / b.nEff)), 1)}°`);
@@ -5813,7 +6069,7 @@ class Diagram {
     this.path([...pts, pts[0]], `${INK}0.85)`, 1.3);
     const n = b.prism.planes[b.ray.planesHit?.[0] ?? 0].n;
     this.path([P(first[0] + n[0] * 3, first[2] + n[2] * 3), P(first[0] - n[0] * 1.8, first[2] - n[2] * 1.8)], `${INK}0.4)`, 1, [2, 4]);
-    this.label('Plan view, traced rays', 12, 18);
+    this.label('Plan view, traced rays', 12, h - 10);
     this.label(`${b.glass}, apex ${b.apex}°`, w - 12, 18, 'right');
     this.label(b.transmitted ? `δ ${b.deviationDeg.toFixed(1)}°   Δθ ${b.dispersionDeg.toFixed(1)}°` : 'totally reflected inside', w - 12, h - 10, 'right', GOLD);
   }
@@ -6452,6 +6708,15 @@ function renderScore({ sampleRate: SR, duration, cues }) {
     noise(t, t + 0.12, () => 2600 + 180 * i, () => 1.6, (x) => 0.05 * g / 0.105 * hit(t, 0.001, 0.02)(x), { pan: () => clamp(pan, -0.8, 0.8), wet: 0.6 });
   });
 
+  const turns = { ice: [['D4', 'A4', 'E5', 'A5'], 0.2], cloud: [['D4', 'F#4', 'B4', 'F#5'], 0.15], glass: [['D4', 'A4', 'D5', 'A5'], 0] };
+  cues.events.forEach(({ id, t }) => {
+    const [notes, pan] = turns[id];
+    const f = n(notes[0]);
+    voice(t, t + 1.8, (x) => f * (1 + 0.05 * Math.exp(-(x - t) / 0.02)), (x) => 0.135 * hit(t, 0.004, 0.34)(x), { pan: () => pan, wet: 0.6, phase: 0, shape: (p) => Math.sin(p) + 0.35 * Math.sin(2 * p) * Math.cos(p * 0.5) });
+    noise(t, t + 0.14, () => 3600, () => 1.6, (x) => 0.06 * hit(t, 0.001, 0.025)(x), { pan: () => pan, wet: 0.7 });
+    notes.forEach((k, i) => bell(t + i * 0.045, n(k) * 2, 0.040 / (1 + i * 0.3), pan + (i - 1.5) * 0.25, { decay: 2.6 }));
+  });
+
   noise(7.6, 11.2, (t) => mix(240, 5200, smooth(7.8, 10.6, t) ** 2), () => 1.4, (t) => 0.13 * smooth(7.8, 10.5, t) ** 2 * (1 - smooth(10.55, 11.1, t)), { wet: 0.5 });
   boom(10.56, 0.42, { from: 110, to: 36.7, decay: 1.9 });
   pad(10.4, 18.6, ['D2', 'A2', 'D3', 'A3', 'E4', 'F#4'].map(n), 0.19, { attack: 1.4, release: 3.4 });
@@ -6548,7 +6813,7 @@ function renderScore({ sampleRate: SR, duration, cues }) {
   pad(98.8, 104, ['D2', 'A2', 'D3', 'F#3', 'A3', 'E4'].map(n), 0.16, { attack: 1.8, release: 3.4, partials: [1, 0.3, 0.12, 0.05] });
   const visible = [[420, 'E5'], [460, 'D5'], [490, 'C#5'], [560, 'B4'], [620, 'A4'], [700, 'G4']];
   visible.forEach(([nm, k], i) => {
-    const t = 91.35 + i * 0.27;
+    const t = 91.7 + i * 0.24;
     glass(t, t + 4.8, n(k), 0.044, mix(0.85, -0.1, i / 5), { attack: 0.35, release: 3.4 });
     bell(t, n(k) * 2, 0.010, mix(0.85, -0.1, i / 5), { decay: 1.5, partials: [[1, 1, 1], [2.0, 0.25, 0.5]], wet: 0.9, attack: 0.004 });
   });
@@ -6616,13 +6881,14 @@ __def("src/audio/cues.js", (__exp) => {
 Object.defineProperties(__exp, Object.getOwnPropertyDescriptors({ get scoreCues() { return scoreCues; } }));
 const { DURATION } = __req("src/timeline.js");
 const { LENS_AZ, SCATTER } = __req("src/director.js");
+const { EVENTS } = __req("src/photon.js");
 
 function scoreCues() {
   const rate = 50;
   const n = Math.ceil(DURATION * rate) + 2;
   const lens = new Float32Array(n);
   for (let i = 0; i < n; i++) lens[i] = LENS_AZ(i / rate);
-  return { rate, tracks: { lens }, scatter: SCATTER.map(({ t, w }) => ({ t, pan: w[0] })) };
+  return { rate, tracks: { lens }, scatter: SCATTER.map(({ t, w }) => ({ t, pan: w[0] })), events: EVENTS };
 }
 });
 __def("src/audio/player.js", (__exp) => {

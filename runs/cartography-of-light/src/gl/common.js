@@ -28,6 +28,11 @@ vec3 rayDir() {
   return normalize(uF + p.x * uTan.x * uR + p.y * uTan.y * uU);
 }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+float glare(vec2 q, float reach) {
+  vec2 a = abs(q);
+  float w = uPix * 0.95;
+  return exp(-a.x / reach) * exp(-a.y / w) + exp(-a.y / reach) * exp(-a.x / w);
+}
 float dither() { return fract(ign(floor(gl_FragCoord.xy)) + uSeed * 0.61803398875); }
 `;
 

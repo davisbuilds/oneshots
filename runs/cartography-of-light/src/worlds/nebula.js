@@ -1,4 +1,4 @@
-import { CAMERA, HASH, NOISE, SEGMENT } from '../gl/common.js';
+import { CAMERA, HASH, NOISE } from '../gl/common.js';
 import { pass, volume } from '../gl/passes.js';
 import { extinctionRgb } from '../physics/nebula.js';
 import { mulberry32 } from '../physics/constants.js';
@@ -65,7 +65,8 @@ void main() {
   float evap = smoothstep(0.17, 0.0, f) * 0.22;
   dust = max(dust, solid * 13.0);
   gas = gas * (1.0 - solid * 0.9) + skin * 2.1 + evap;
-  float edge = smoothstep(B, B * 0.72, max(max(abs(p.x), abs(p.y)), abs(p.z))) * smoothstep(B * 1.05, B * 0.70, r);
+  float ragged = r + (n3(dir * 0.62 + 0.19).r - 0.5) * 1.75 + (n3(dir * 0.21 + 0.6).a - 0.5) * 0.9 + (fil2 - 0.5) * 0.5;
+  float edge = smoothstep(B, B * 0.90, r) * smoothstep(B * 0.94, B * 0.52, ragged);
   o = vec4(gas * edge, dust * edge, 1.0, solid * edge);
 }`;
 
@@ -94,7 +95,6 @@ const MARCH = `
 ${CAMERA}
 ${HASH}
 ${NOISE}
-${SEGMENT}
 out vec4 o;
 uniform sampler3D uVol;
 uniform vec3 uCam;
@@ -105,8 +105,6 @@ uniform float uG;
 uniform float uDust;
 uniform float uGain;
 uniform vec4 uStar;
-uniform vec3 uPulseA, uPulseB;
-uniform float uPulse;
 uniform float uHard;
 const float B = ${NEBULA_BOX.toFixed(2)};
 const vec3 HA = vec3(1.0, 0.155, 0.060);
@@ -126,9 +124,6 @@ void main() {
   vec3 starT = vec3(1.0);
   float ts = max(0.0, -dot(ro, rd));
   bool passed = ts < t0;
-  vec2 seg = segmentClosest(ro, rd, uPulseA, uPulseB);
-  vec3 segT = vec3(1.0);
-  bool segDone = seg.x < t0;
   if (t1 > t0) {
     int steps = int(uSteps);
     float len = t1 - t0;
@@ -169,10 +164,6 @@ void main() {
         vec3 amb = vec3(0.10, 0.030, 0.018) * dust * 0.035 * front;
         vec3 sig = uKappa * (dust * 5.6 + gas * 0.16);
         vec3 src = em * 3.3 + sc + amb;
-        if (uPulse > 0.0) {
-          vec3 q = p - uPulseB;
-          src += vec3(1.0, 0.95, 0.88) * uPulse * (gas * 0.5 + dust) * 0.0030 / (dot(q, q) + 0.0010);
-        }
         vec3 T0 = exp(-tau);
         vec3 dT = 1.0 - exp(-sig * dt);
         col += T0 * src * dT / max(sig, vec3(1e-3));
@@ -180,11 +171,9 @@ void main() {
       }
       t += dt;
       if (!passed && t > ts) { passed = true; starT = exp(-tau); }
-      if (!segDone && t > seg.x) { segDone = true; segT = exp(-tau); }
       if (tau.r > 6.5) break;
     }
     if (!passed) starT = exp(-tau);
-    if (!segDone) segT = exp(-tau);
   }
   if (uStar.w > 0.0) {
     vec3 c = normalize(-ro);
@@ -194,16 +183,9 @@ void main() {
       float core = exp(-th * th / (w * w));
       vec2 q = vec2(dot(rd, uR) - dot(c, uR), dot(rd, uU) - dot(c, uU));
       float halo = 0.0022 / (1.0 + pow(th / 0.010, 2.0));
-      float sp = exp(-abs(q.x) / 0.034) * exp(-abs(q.y) / (uPix * 0.9)) + exp(-abs(q.y) / 0.034) * exp(-abs(q.x) / (uPix * 0.9));
+      float sp = glare(q, 0.034);
       col += vec3(0.62, 0.78, 1.28) * starT * uStar.w * (core + halo + sp * 0.012);
     }
-  }
-  if (uPulse > 0.0) {
-    vec3 q = ro + rd * seg.x;
-    vec3 on = mix(uPulseA, uPulseB, seg.y);
-    float d = length(q - on);
-    float w = 0.00022 + seg.x * uPix * 0.8;
-    col += vec3(1.0, 0.97, 0.90) * segT * uPulse * (pow(seg.y, 3.0) * 1.6 * exp(-d * d / (w * w)) + pow(seg.y, 16.0) * (7.0 * exp(-d * d / (w * w * 2.0)) + 0.16 * exp(-d / (w * 7.0))));
   }
   o = vec4(col * uGain, dot(exp(-tau), vec3(0.2126, 0.7152, 0.0722)));
 }`;
@@ -277,7 +259,7 @@ export class NebulaWorld {
     this.uniforms = {
       ...shared, uVol: { value: lit.texture }, uCam: { value: new T.Vector3() }, uSteps: { value: 72 }, uFront: { value: 9 }, uKappa: kappa,
       uG: { value: 0.6 }, uDust: { value: 1 }, uGain: { value: 1 }, uStar: { value: new T.Vector4() },
-      uPulseA: { value: new T.Vector3() }, uPulseB: { value: new T.Vector3() }, uPulse: { value: 0 }, uHard: { value: 1 },
+      uHard: { value: 1 },
     };
     this.material = pass(MARCH, this.uniforms, { blend: 'over' });
     this.probeMaterial = pass(MARCH, this.uniforms);
@@ -321,9 +303,6 @@ export class NebulaWorld {
     u.uGain.value = s.gain;
     u.uHard.value = s.hardness;
     u.uStar.value.set(s.star.ang, 0, 0, s.star.power);
-    u.uPulse.value = s.pulse.power;
-    u.uPulseA.value.fromArray(s.pulse.a);
-    u.uPulseB.value.fromArray(s.pulse.b);
     u.uKappa.value.set(...extinctionRgb(s.rv));
     this.starUniforms.uGain.value = s.stars;
   }

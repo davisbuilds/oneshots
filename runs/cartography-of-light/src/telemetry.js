@@ -132,12 +132,12 @@ export function telemetry(state, params, probe = {}) {
     out.equation = 'n₁ sin θ₁ = n₂ sin θ₂ ,  n² = 1 + Σ Bλ² / (λ² − C)';
     if (b) {
       row('Glass', b.glass);
-      row('n at 440 / 588 / 656 nm', [440, 587.56, 656.27].map((w) => r2(sellmeier(b.glass, w), 4)).join(' / '));
+      row('n, 440 / 588 / 656', [440, 587.56, 656.27].map((w) => r2(sellmeier(b.glass, w), 4)).join(' / '));
       row('Incidence θ₁', `${r2(b.incidenceDeg, 1)}°`);
       if (b.transmitted) {
         row('Deviation δ', `${r2(b.deviationDeg, 1)}°`);
         row('Minimum deviation', `${r2(b.minimumDeviationDeg, 1)}°`);
-        row('Dispersion Δθ, 380–740 nm', `${r2(b.dispersionDeg)}°`);
+        row('Dispersion Δθ, visible', `${r2(b.dispersionDeg)}°`);
         row('Fresnel transmission', `${(b.throughput * 100).toFixed(0)} %`);
       } else {
         row('Critical angle', `${r2(deg(Math.asin(1 / b.nEff)), 1)}°`);

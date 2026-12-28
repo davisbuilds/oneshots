@@ -22,6 +22,7 @@ const HELP = `Cartography of Light, film tool
   --from S --to S   render only this range, in seconds
   --frames N        frames per strip or contact sheet
   --cell PX         cell width in strips and sheets
+  --cols N          columns in strips
   --out PATH        output file, or folder for strips
   --fresh           ignore segments left by an interrupted render
   --silent          leave the score out`;
@@ -74,7 +75,7 @@ async function strips() {
       const a = x.start - 0.25;
       const b = x.end + 0.25;
       const times = Array.from({ length: n }, (_, i) => Math.round((a + ((b - a) * i) / (n - 1)) * FPS) / FPS);
-      const cols = n > 5 ? Math.ceil(n / 2) : n;
+      const cols = Number(opt('--cols', n > 5 ? Math.ceil(n / 2) : n));
       await sheet(stage, times, path.join(dir, `strip-${TRANSITIONS.indexOf(x) + 1}-${x.id}.webp`), cols, Number(opt('--cell', 480)));
     }
     if (stage.errors.length) throw new Error(stage.errors.join('\n'));

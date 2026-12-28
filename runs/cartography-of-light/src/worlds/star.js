@@ -47,7 +47,7 @@ vec2 plasma(vec3 p) {
   float vein = clamp(1.0 - abs(M.r - 0.5 + (C.a - 0.5) * 0.24) * 8.5, 0.0, 1.0);
   float smoke = smoothstep(0.36, 0.66, A.a * 0.55 + M.a * 0.30 + C.r * 0.15);
   float deep = smoothstep(4.0, -46.0, alt);
-  float heat = 0.16 + 0.62 * sheet * sheet * (0.35 + 0.9 * C.r) + 0.42 * vein * vein * vein * (0.25 + smoke) + 0.22 * deep + 0.24 * (C.r - 0.5);
+  float heat = 0.13 + 0.66 * sheet * sheet * (0.35 + 0.9 * C.r) + 0.42 * vein * vein * vein * (0.25 + smoke) + 0.07 * deep + 0.30 * (C.r - 0.5);
   heat -= 0.10 * smoke * (1.0 - sheet);
   float dens = 0.16 + 1.9 * smoke + 1.5 * sheet * sheet + 0.7 * vein * vein;
   if (alt > -1.0) {
@@ -73,24 +73,27 @@ vec3 cells(vec3 p) {
 }
 
 vec3 granules(vec3 u, float detail) {
-  vec3 p = u * R * 1.05;
-  vec4 w = n3(p * 0.09 + vec3(0.0, uTime * 0.004, 0.0));
-  p += (vec3(w.r, w.a, w.g) - 0.5) * 1.1;
+  vec3 p = u * R * 4.6;
+  vec4 w = n3(p * 0.055 + vec3(0.0, uTime * 0.004, 0.0));
+  p += (vec3(w.r, w.a, w.g) - 0.5) * 1.6;
+  vec4 w2 = n3(p * 0.21 + vec3(uTime * 0.006, 0.3, 0.0));
+  p += (vec3(w2.r, w2.a, w2.g) - 0.5) * 1.25;
   vec3 c = cells(p);
   float edge = c.y - c.x;
-  float lane = smoothstep(0.0, 0.42, edge + (n3(p * 0.9).a - 0.5) * 0.22);
-  float dome = 1.0 - c.x * c.x * 0.72;
+  float lane = smoothstep(-0.02, 0.34, edge + (n3(p * 0.7).a - 0.5) * 0.16);
+  float dome = 1.0 - c.x * c.x * 0.30;
   float tex = n3(p * 0.42 + vec3(uTime * 0.014, 0.0, 0.0)).r - 0.5;
   float tex2 = n3(p * 1.3 - vec3(0.0, uTime * 0.02, 0.0)).a - 0.5;
-  float height = lane * (0.72 + 0.28 * dome) + (tex * 0.30 + tex2 * 0.10) * detail;
-  float heat = 0.06 + lane * (0.52 + 0.42 * dome) * (0.84 + 0.22 * c.z) + (tex * 0.95 + tex2 * 0.55) * detail * (0.35 + 0.65 * lane);
+  float cluster = n3(u * R * 0.16 + vec3(0.0, uTime * 0.002, 0.4)).a - 0.5;
+  float height = 0.8 + 0.2 * lane;
+  float heat = 0.40 + lane * 0.36 * dome * (0.80 + 0.40 * c.z) + (tex * 0.34 + tex2 * 0.20) * detail + cluster * 0.55;
   return vec3(height, heat, lane);
 }
 
 vec3 surfaceColor(float heat, float mu) {
   float q = 1.0 - mu;
   vec3 limb = 1.0 - vec3(0.34, 0.47, 0.68) * q - vec3(0.24, 0.24, 0.17) * q * q;
-  vec3 gold = plasmaRamp(0.26 + 0.70 * heat) * (0.55 + 1.5 * heat * heat);
+  vec3 gold = mix(plasmaRamp(0.34 + 0.66 * heat), vec3(3.2, 2.45, 1.45), smoothstep(0.45, 1.05, heat) * 0.62) * (0.42 + 1.35 * heat * heat);
   vec3 blue = vec3(0.62, 0.78, 1.28) * (0.75 + 0.6 * heat);
   return mix(blue, gold, uGold) * limb;
 }
@@ -113,7 +116,7 @@ void main() {
   float edgeAA = R * uPix / max(R, 1.0) * max(dist, 1.0) / R;
 
   if (dist > R * 0.985) {
-    float relief = 0.20 * (1.0 - smoothstep(25.0, 110.0, dist - R));
+    float relief = 0.05 * (1.0 - smoothstep(25.0, 110.0, dist - R));
     float Rt = R + relief;
     float dTop = bq * bq - (dist - Rt) * (dist + Rt);
     if (bq < 0.0 && dTop > 0.0) {
@@ -123,7 +126,7 @@ void main() {
       if (t1 < 0.0) t1 = -bq + s;
       float foot = max(t0, 0.1) * uPix;
       float detail = 1.0 - smoothstep(0.02, 0.20, foot);
-      float cellFade = 1.0 - smoothstep(0.10, 0.50, foot);
+      float cellFade = 1.0 - smoothstep(0.035, 0.14, foot);
       bool hit = false;
       float tHit = t1;
       vec3 g = vec3(0.6, 0.62, 1.0);
@@ -163,7 +166,7 @@ void main() {
         float big = n3(n * 1.7 + vec3(0.0, uTime * 0.002, 0.0)).r;
         float mid = n3(n * 6.0).a;
         float tiny = n3(n * 23.0 + vec3(0.0, 0.0, uTime * 0.004)).r;
-        float heat = mix(0.66 + (mid - 0.5) * 0.45 + (tiny - 0.5) * 0.7 * smoothstep(0.9, 0.2, foot * 0.35), g.y, cellFade) + (big - 0.5) * 0.5;
+        float heat = mix(0.62 + (mid - 0.5) * 0.40 + (tiny - 0.5) * 0.34 * smoothstep(0.9, 0.2, foot * 0.35), g.y, cellFade) + (big - 0.5) * 0.40;
         surf = surfaceColor(clamp(heat, 0.0, 1.15), mu);
         
         tSurf = tHit;
@@ -181,7 +184,7 @@ void main() {
         float core = mix(exp(-th * th / (w * w)), cover, big);
         vec2 q = vec2(dot(rd, uR) - dot(c, uR), dot(rd, uU) - dot(c, uU));
         float halo = 0.0022 / (1.0 + pow(th / 0.010, 2.0));
-        float sp = exp(-abs(q.x) / 0.034) * exp(-abs(q.y) / (uPix * 0.9)) + exp(-abs(q.y) / 0.034) * exp(-abs(q.x) / (uPix * 0.9));
+        float sp = glare(q, 0.034);
         surf = mix(vec3(0.62, 0.78, 1.28), vec3(1.5, 0.95, 0.45), uGold) * uPoint * (core + (halo + sp * 0.012) * (1.0 - big));
       }
       tSurf = 1e9;
@@ -203,7 +206,7 @@ void main() {
       float spic = exp(-alt / (0.16 + 0.75 * f3 * f3)) * (0.5 + 0.9 * f3);
       float tall = mix(0.45, 2.3, smoothstep(6.0, 45.0, dist - R));
       float loops = smoothstep(0.56, 0.78, f1 * 0.62 + f2 * 0.38 + 0.10 * exp(-alt)) * exp(-alt / tall);
-      prom = vec3(1.0, 0.24, 0.10) * (spic * 2.4 + loops * 2.2 * (0.3 + 1.2 * f3)) * ahead;
+      prom = vec3(1.0, 0.24, 0.10) * (spic * 2.4 + loops * 2.2 * (0.3 + 1.2 * f3)) * ahead * mix(0.18, 1.0, smoothstep(1.5, 8.0, dist - R));
       glow = (exp(-alt / 0.9) * 0.55 + 0.05 * exp(-alt / 5.0)) * ahead;
     }
     float far = 0.030 / (1.0 + pow(alt / (R * 0.22), 2.0)) * smoothstep(3.0, 30.0, dist - R);
@@ -232,11 +235,11 @@ void main() {
       vec3 p = ro + rd * t;
       vec2 e = plasma(p);
       float sigma = e.x * 0.085 * uDensity;
-      vec3 src = plasmaRamp(e.y) * (0.10 + 3.6 * e.y * e.y * e.y);
+      vec3 src = plasmaRamp(e.y) * (0.045 + 4.5 * pow(e.y, 3.7));
       if (uTrailCount > 0) {
         vec3 d = p - uTrail[0].xyz;
         float q = dot(d, d);
-        src += vec3(0.75, 0.92, 1.35) * uPulse * (1.5 / (q + 0.9)) * (0.25 + 0.5 * e.x);
+        src += vec3(0.75, 0.92, 1.35) * uPulse * (0.85 / (q + 0.55)) * (0.18 + 0.5 * e.x);
         for (int j = 0; j < 3; j++) {
           vec3 fd = p - uFlash[j].xyz;
           src += vec3(1.1, 0.9, 0.75) * uFlash[j].w * (1.5 / (dot(fd, fd) + 0.7)) * (0.25 + 0.5 * e.x);

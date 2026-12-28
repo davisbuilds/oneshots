@@ -279,7 +279,7 @@ export class Diagram {
     this.path([...pts, pts[0]], `${INK}0.85)`, 1.3);
     const n = b.prism.planes[b.ray.planesHit?.[0] ?? 0].n;
     this.path([P(first[0] + n[0] * 3, first[2] + n[2] * 3), P(first[0] - n[0] * 1.8, first[2] - n[2] * 1.8)], `${INK}0.4)`, 1, [2, 4]);
-    this.label('Plan view, traced rays', 12, 18);
+    this.label('Plan view, traced rays', 12, h - 10);
     this.label(`${b.glass}, apex ${b.apex}°`, w - 12, 18, 'right');
     this.label(b.transmitted ? `δ ${b.deviationDeg.toFixed(1)}°   Δθ ${b.dispersionDeg.toFixed(1)}°` : 'totally reflected inside', w - 12, h - 10, 'right', GOLD);
   }

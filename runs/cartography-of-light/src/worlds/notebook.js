@@ -78,6 +78,16 @@ export function drawNotebook(sunAz, sunEl) {
     g.restore();
   };
 
+  const rich = (parts, x, y, style = `${ink}0.80)`) => {
+    let at = x;
+    for (const [s, size, dy = 0, pad = 0] of parts) {
+      text(s, at + pad, y + dy, size, { style });
+      g.font = `italic ${size}px "Instrument Serif", serif`;
+      at += pad + g.measureText(s).width;
+    }
+    return at;
+  };
+
   for (let i = 0; i < 2600; i++) {
     g.fillStyle = `rgba(120,92,52,${0.012 + 0.03 * r()})`;
     g.fillRect(r() * W, r() * H, 1 + r() * 3, 1 + r() * 2);
@@ -159,19 +169,10 @@ export function drawNotebook(sunAz, sunEl) {
     text(s.scale, x, s.y + below + 34, 30, { align: 'center', style: `${sepia}0.85)` });
   });
 
-  text('θ² = 4GM/c² · D', 96, 1130, 40, { style: `${ink}0.7)` });
-  text('ls', 356, 1142, 24, { style: `${ink}0.7)` });
-  text('/ D', 372, 1130, 40, { style: `${ink}0.7)` });
-  text('l', 424, 1142, 24, { style: `${ink}0.7)` });
-  text('D', 440, 1130, 40, { style: `${ink}0.7)` });
-  text('s', 466, 1142, 24, { style: `${ink}0.7)` });
-  text('σ  ∝  λ', 96, 1196, 40, { style: `${ink}0.7)` });
-  text('−4', 204, 1178, 26, { style: `${ink}0.7)` });
-  text('blue sky, red dusk', 246, 1196, 34, { style: `${sepia}0.75)` });
-  text('β = F', 96, 1262, 40, { style: `${ink}0.7)` });
-  text('rad', 178, 1274, 24, { style: `${ink}0.7)` });
-  text('/ F', 214, 1262, 40, { style: `${ink}0.7)` });
-  text('grav', 262, 1274, 24, { style: `${ink}0.7)` });
+  rich([['θ', 50], ['2', 28, -18, 3], ['=  4GM', 50, 0, 14], ['/ c', 50, 0, 6], ['2', 28, -18, 3], ['·  D', 50, 0, 12], ['ls', 28, 13, 2], ['/ D', 50, 0, 8], ['l', 28, 13, 2], ['D', 50, 0, 6], ['s', 28, 13, 2]], 92, 1126);
+  const after = rich([['σ  ∝  λ', 50], ['−4', 30, -20, 4]], 92, 1202);
+  text('blue sky, red dusk', after + 34, 1202, 40, { style: `${sepia}0.8)` });
+  rich([['β  =  F', 50], ['rad', 28, 13, 3], ['/ F', 50, 0, 10], ['grav', 28, 13, 3]], 92, 1278);
 
   const b = bench({ glass: 'N-SF11', incidence: 0, apex: 60, sunAz, sunEl, designEl: sunEl });
   const marks = [420, 450, 480, 510, 540, 580, 620, 680];

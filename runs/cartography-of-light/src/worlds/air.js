@@ -182,11 +182,11 @@ float cloudDensity(vec3 p, bool fine, float lod) {
     vec4 e = n3l(M2 * q * 1.9 + c.xyz * 0.12, lod - 1.48);
     vec4 w = n3l(M3 * q * 5.3 + e.xyz * 0.10, lod);
     float hh = smoothstep(1.2, 2.6, h);
-    float er = (1.0 - c.b) * 0.30 + (1.0 - e.b) * 0.24 + (1.0 - w.b) * 0.15;
+    float er = (1.0 - c.b) * 0.30 + (1.0 - e.b) * 0.21 + (1.0 - w.b) * 0.10;
     float under = c.b * 0.22 + e.b * 0.16;
     d -= mix(under, er, 0.35 + 0.65 * hh) * (1.0 - d * 0.62);
   } else d -= 0.15 * (1.0 - d * 0.62);
-  return clamp(d * 3.2, 0.0, 1.0);
+  return clamp(d * 3.2, 0.0, 1.0) * smoothstep(0.0, 0.13, d);
 }
 `;
 
@@ -263,7 +263,7 @@ vec2 sphere(vec3 p, vec3 d, float h) {
   return vec2(min(t0, t1), max(t0, t1));
 }
 vec3 upAt(vec3 p) { return normalize(p + vec3(0.0, RP, 0.0)); }
-vec3 multi(float h, float mu) { return texture(uMulti, vec2(mu * 0.5 + 0.5, sqrt(clamp(h, 0.0, 100.0) / 100.0))).rgb; }
+vec3 multi(float h, float mu) { return texture(uMulti, vec2(mu * 0.5 + 0.5, sqrt(clamp(h, 0.0, 100.0) / 100.0))).rgb * mix(0.12, 1.0, smoothstep(-0.10, 0.11, mu)); }
 float phaseR(float c) { return 3.0 / (16.0 * PI) * (1.0 + c * c); }
 float phaseM(float c) {
   const float g = ${f(A.mieG)};
@@ -387,14 +387,8 @@ void main() {
   float off = length(rd - uSun * cs);
   float wide = max(0.0048, uPix);
   vec2 sp = vec2(dot(rd - uSun * cs, uR), dot(rd - uSun * cs, uU));
-  float spike = 0.0;
-  for (int i = 0; i < 3; i++) {
-    float an = 0.35 + float(i) * PI / 3.0;
-    vec2 ax = vec2(cos(an), sin(an));
-    float across = abs(dot(sp, vec2(-ax.y, ax.x)));
-    spike += exp(-across / max(uPix * 1.2, 0.0009)) * exp(-off / 0.05) * uSpikes;
-  }
-  vec3 sunDisc = cs > 0.0 ? vec3(1.0, 0.95, 0.88) * uSunDisc * (300.0 * smoothstep(wide + uPix, wide - uPix, off) + 0.8 * exp(-off / 0.0075) + 0.022 * exp(-off / 0.05) + 0.5 * spike) : vec3(0.0);
+  float spike = glare(sp, 0.036) * uSpikes;
+  vec3 sunDisc = cs > 0.0 ? vec3(1.0, 0.95, 0.88) * uSunDisc * (60.0 * smoothstep(wide + uPix, wide - uPix, off) + 5.0 * exp(-off * off / 0.00012) + 0.8 * exp(-off / 0.0075) + 0.012 * exp(-off / 0.045) + 0.30 * spike) : vec3(0.0);
   if (top.y <= 0.0 || top.x > 1e8) { o = vec4(sunDisc * uGain, 1.0); return; }
   float t0 = max(0.0, top.x);
   vec2 g = sphere(ro, rd, 0.0);
@@ -419,7 +413,9 @@ void main() {
       trans *= 1.0 - a;
     }
   }
-  vec3 col = back * Th + L;
+  float space = smoothstep(80.0, 900.0, h0);
+  vec3 graded = max(mix(vec3(dot(L, vec3(0.2126, 0.7152, 0.0722))), L, 1.45), vec3(0.0)) * vec3(0.72, 0.98, 1.30);
+  vec3 col = back * Th + mix(L, graded, space);
   vec3 beyond = Th * trans;
   if (!ground) col += sunDisc * beyond;
 
@@ -430,8 +426,8 @@ void main() {
       vec3 q = ro + rd * tc;
       vec3 s1 = vec3(q.x * 0.6 + q.z * 0.8, 0.0, q.z * 0.6 - q.x * 0.8);
       vec4 w = n3(s1 * vec3(0.006, 1.0, 0.012));
-      float fib = n3(vec3(s1.x * 0.011 + w.r * 0.35, 0.3, s1.z * 0.085 + w.a * 0.5)).r * 0.6 + n3(vec3(s1.x * 0.034, 0.8, s1.z * 0.30 + w.r)).a * 0.4;
-      float dens = smoothstep(0.50, 0.84, fib + (w.g - 0.45) * 0.42) * uCirrus;
+      float fib = n3(vec3(s1.x * 0.009 + w.r * 0.45, 0.3, s1.z * 0.050 + w.a * 0.9)).r * 0.62 + n3(vec3(s1.x * 0.026 + w.a * 0.3, 0.8, s1.z * 0.17 + w.r * 1.3)).r * 0.26 + n3(vec3(s1.x * 0.06, 0.1, s1.z * 0.55 + w.g * 1.7)).r * 0.12;
+      float dens = pow(smoothstep(0.40, 0.86, fib + (w.g - 0.45) * 0.50), 1.5) * uCirrus;
       float slant = 1.0 / max(0.10, abs(dot(upAt(q), rd)));
       float a = (1.0 - exp(-dens * 0.11 * min(slant, 6.0))) * smoothstep(0.0, 3.0, tc) * smoothstep(260.0, 60.0, tc);
       vec3 st = sunT(9.6, dot(upAt(q), uSun));
@@ -463,6 +459,7 @@ void main() {
       float grow = 2.05 / float(N);
       float t = a + (0.05 + grow * a) * dn;
       bool dense = false;
+      float entry = 0.0;
       for (int i = 0; i < N * 2; i++) {
         if (t > b) break;
         float dt = 0.045 + grow * t;
@@ -471,6 +468,7 @@ void main() {
         if (!dense) {
           if (cloudDensity(p, false, 0.0) <= 0.0) { t += dt * 2.2; continue; }
           dense = true;
+          entry = t;
           t = max(a, t - dt * 1.4);
           p = ro + rd * t;
         }
@@ -478,7 +476,7 @@ void main() {
         d *= smoothstep(0.02, 0.35, t);
         float here = t;
         t += dt;
-        if (d <= 0.003) { if (cloudDensity(p, false, 0.0) <= 0.0) dense = false; continue; }
+        if (d <= 0.003) { if (here > entry && cloudDensity(p, false, 0.0) <= 0.0) dense = false; continue; }
         float tau = 0.0;
         int LN = int(uLightSteps);
         float s = 0.0;
@@ -496,7 +494,7 @@ void main() {
         float powder = 1.0 - exp(-sg * 0.55 - lt * 0.7);
         vec3 Ls = sunc * (exp(-lt) * ph * mix(0.55, 1.0, powder) + 0.52 * exp(-lt * 0.32) * ph2 + 0.30 * exp(-lt * 0.10) * ph3) * 3.0;
         float hf = smoothstep(1.0, 6.0, h);
-        vec3 amb = amb1 * mix(0.55, 1.7, hf) + sunc * vec3(0.030, 0.020, 0.013) * (1.0 - hf);
+        vec3 amb = amb1 * vec3(0.92, 1.08, 1.32) * mix(0.95, 2.3, hf) + sunc * vec3(0.020, 0.014, 0.010) * (1.0 - hf);
         vec3 S = (Ls + amb) * 0.99;
         float a1 = exp(-sg * dt);
         float w = ct * (1.0 - a1);

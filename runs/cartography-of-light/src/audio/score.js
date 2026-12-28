@@ -239,6 +239,15 @@ export function renderScore({ sampleRate: SR, duration, cues }) {
     noise(t, t + 0.12, () => 2600 + 180 * i, () => 1.6, (x) => 0.05 * g / 0.105 * hit(t, 0.001, 0.02)(x), { pan: () => clamp(pan, -0.8, 0.8), wet: 0.6 });
   });
 
+  const turns = { ice: [['D4', 'A4', 'E5', 'A5'], 0.2], cloud: [['D4', 'F#4', 'B4', 'F#5'], 0.15], glass: [['D4', 'A4', 'D5', 'A5'], 0] };
+  cues.events.forEach(({ id, t }) => {
+    const [notes, pan] = turns[id];
+    const f = n(notes[0]);
+    voice(t, t + 1.8, (x) => f * (1 + 0.05 * Math.exp(-(x - t) / 0.02)), (x) => 0.135 * hit(t, 0.004, 0.34)(x), { pan: () => pan, wet: 0.6, phase: 0, shape: (p) => Math.sin(p) + 0.35 * Math.sin(2 * p) * Math.cos(p * 0.5) });
+    noise(t, t + 0.14, () => 3600, () => 1.6, (x) => 0.06 * hit(t, 0.001, 0.025)(x), { pan: () => pan, wet: 0.7 });
+    notes.forEach((k, i) => bell(t + i * 0.045, n(k) * 2, 0.040 / (1 + i * 0.3), pan + (i - 1.5) * 0.25, { decay: 2.6 }));
+  });
+
   noise(7.6, 11.2, (t) => mix(240, 5200, smooth(7.8, 10.6, t) ** 2), () => 1.4, (t) => 0.13 * smooth(7.8, 10.5, t) ** 2 * (1 - smooth(10.55, 11.1, t)), { wet: 0.5 });
   boom(10.56, 0.42, { from: 110, to: 36.7, decay: 1.9 });
   pad(10.4, 18.6, ['D2', 'A2', 'D3', 'A3', 'E4', 'F#4'].map(n), 0.19, { attack: 1.4, release: 3.4 });
@@ -335,7 +344,7 @@ export function renderScore({ sampleRate: SR, duration, cues }) {
   pad(98.8, 104, ['D2', 'A2', 'D3', 'F#3', 'A3', 'E4'].map(n), 0.16, { attack: 1.8, release: 3.4, partials: [1, 0.3, 0.12, 0.05] });
   const visible = [[420, 'E5'], [460, 'D5'], [490, 'C#5'], [560, 'B4'], [620, 'A4'], [700, 'G4']];
   visible.forEach(([nm, k], i) => {
-    const t = 91.35 + i * 0.27;
+    const t = 91.7 + i * 0.24;
     glass(t, t + 4.8, n(k), 0.044, mix(0.85, -0.1, i / 5), { attack: 0.35, release: 3.4 });
     bell(t, n(k) * 2, 0.010, mix(0.85, -0.1, i / 5), { decay: 1.5, partials: [[1, 1, 1], [2.0, 0.25, 0.5]], wet: 0.9, attack: 0.004 });
   });

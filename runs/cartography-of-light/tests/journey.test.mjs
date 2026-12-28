@@ -105,3 +105,46 @@ test('the score is deterministic, stereo, unclipped and never silent', () => {
   }
   assert.ok(side > 100);
 });
+
+const onScreen = (t) => {
+  const s = direct(t, { aspect: 1920 / 804 });
+  if (!s.photon || s.photon.power < 0.3) return null;
+  const h = s.photon.head;
+  const z = dot(h, s.F);
+  return { x: dot(h, s.R) / z / s.tan[0], y: dot(h, s.U) / z / s.tan[1], z };
+};
+
+test('photon: always in front of the camera, and it never jumps between frames', () => {
+  let last = null;
+  const jumps = [];
+  for (let i = 0; i < 87.8 * 30; i++) {
+    const t = i / 30;
+    const p = onScreen(t);
+    if (p) assert.ok(p.z > 0, `behind the camera at ${t.toFixed(2)} s`);
+    if (p && last && t > 12) {
+      const step = Math.hypot(p.x - last.x, p.y - last.y);
+      if (step > 0.075) jumps.push(`${t.toFixed(2)} s moves ${step.toFixed(3)}`);
+    }
+    last = p;
+  }
+  assert.deepEqual(jumps, []);
+});
+
+test('photon: travels one way along the lensed ray', () => {
+  let last = -Infinity;
+  for (let i = 0; i <= 8 * 30; i++) {
+    const t = 44 + i / 30;
+    const s = direct(t, { aspect: 1920 / 804 });
+    assert.ok(s.ride >= last - 1e-6, `runs backwards at ${t.toFixed(2)} s: ${last.toFixed(2)} to ${s.ride.toFixed(2)}`);
+    last = s.ride;
+  }
+});
+
+test('photon: stays inside the picture from the photosphere to the last cloud', () => {
+  const lost = [];
+  for (let t = 11.5; t < 85.4; t += 0.1) {
+    const p = onScreen(t);
+    if (!p || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) lost.push(t.toFixed(1));
+  }
+  assert.deepEqual(lost, []);
+});

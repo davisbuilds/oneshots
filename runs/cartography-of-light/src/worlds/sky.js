@@ -56,6 +56,8 @@ uniform float uShimmer;
 uniform vec4 uGal[${GALAXIES}];
 uniform vec4 uGalShape[${GALAXIES}];
 uniform float uGalGain;
+uniform vec4 uHost;
+uniform vec4 uHostShape;
 uniform float uStars;
 uniform float uHaze;
 uniform sampler2D uNeb;
@@ -93,6 +95,34 @@ vec3 galaxy(vec3 d, vec4 g, vec4 s, float foot) {
   return ((blue * (0.16 + 1.55 * smoothArm * clump) + hii) * disk * lane * 1.7 + gold * bulge) * s.w;
 }
 
+vec3 host(vec3 d, vec4 g, vec4 s, float foot) {
+  float c = dot(d, g.xyz);
+  if (c < 0.05) return vec3(0.0);
+  vec3 e1 = normalize(cross(g.xyz, vec3(0.13, 0.97, 0.21)));
+  vec3 e2 = cross(g.xyz, e1);
+  vec2 k = rot2(s.x) * (vec2(dot(d, e1), dot(d, e2)) / c / g.w);
+  k.y /= s.y;
+  float r = length(k);
+  if (r > 1.6) return vec3(0.0);
+  float lod = foot / g.w * 128.0;
+  vec4 a = n3l(vec3(k * 0.55, 0.31), log2(max(1.0, lod * 0.55)));
+  vec4 b = n3l(vec3(k * 1.7 + a.ra * 0.12, 0.62), log2(max(1.0, lod * 1.7)));
+  vec4 e = n3l(vec3(k * 5.3 + b.ra * 0.10, 0.17), log2(max(1.0, lod * 5.3)));
+  float phase = 2.0 * atan(k.y, k.x) + 6.4 * log(r + 0.05) + s.x * 3.0 + (a.r - 0.5) * 2.4 + (b.a - 0.5) * 1.1;
+  float arm = 0.5 + 0.5 * cos(phase);
+  float inner = 0.5 + 0.5 * cos(phase + 0.95);
+  float disk = exp(-r * 2.7) * smoothstep(1.5, 0.7, r + (a.a - 0.5) * 0.5);
+  float cloud = 0.25 + 1.9 * smoothstep(0.35, 0.75, b.r * 0.55 + e.a * 0.45);
+  float dust = smoothstep(0.55, 0.95, inner + (b.a - 0.5) * 0.7 + (e.r - 0.5) * 0.5) * smoothstep(0.05, 0.22, r);
+  vec3 young = vec3(0.50, 0.68, 1.30) * pow(arm, 2.2) * cloud;
+  vec3 old = vec3(1.0, 0.70, 0.42) * (0.20 + 0.25 * b.r);
+  vec3 knots = vec3(1.25, 0.32, 0.36) * smoothstep(0.70, 0.88, e.r) * pow(arm, 1.5) * 1.8;
+  vec3 col = (young + old + knots) * disk * 1.5;
+  col *= mix(vec3(1.0), vec3(0.34, 0.24, 0.17), dust * 0.85);
+  col += vec3(1.0, 0.68, 0.36) * exp(-pow(length(k * vec2(1.0, mix(1.0, s.y, 0.6))) * 11.0, 0.72)) * 3.0;
+  return col * s.w;
+}
+
 vec3 background(vec3 d, float foot) {
   vec3 c = starfield(d, max(foot, uPix * 0.72), uPix * 0.72) * uStars;
   if (uHaze > 0.0) {
@@ -103,6 +133,7 @@ vec3 background(vec3 d, float foot) {
     c += (vec3(0.055, 0.050, 0.075) * band * (0.35 + wisp) + vec3(0.030, 0.012, 0.016) * wisp * h2.r) * uHaze;
   }
   if (uGalGain > 0.0) for (int i = 0; i < ${GALAXIES}; i++) c += galaxy(d, uGal[i], uGalShape[i], foot) * uGalGain;
+  if (uHostShape.w > 0.0) c += host(d, uHost, uHostShape, foot);
   if (uNebGain > 0.0) {
     float z = dot(d, uNebF);
     if (z > 0.0) {
@@ -121,7 +152,7 @@ vec3 background(vec3 d, float foot) {
       float base = max(uSrcParam.x, uPix * 0.95);
       float norm = base * base / (w * w);
       vec2 q = vec2(dot(d, uR) - dot(uSrc, uR), dot(d, uU) - dot(uSrc, uU));
-      float sp = exp(-abs(q.x) / 0.034) * exp(-abs(q.y) / (uPix * 0.9)) + exp(-abs(q.y) / 0.034) * exp(-abs(q.x) / (uPix * 0.9));
+      float sp = glare(q, 0.034);
       c += vec3(0.62, 0.78, 1.28) * uSrcParam.y * (exp(-th * th / (w * w)) * norm + 0.0022 / (1.0 + pow(th / 0.010, 2.0)) + sp * 0.012 * uSrcParam.z);
     }
   }
@@ -223,7 +254,7 @@ export class SkyWorld {
       uShadow: { value: 0 }, uShimmer: { value: 0 },
       uGal: { value: gal.map((g) => new T.Vector4(...g.d, g.size)) },
       uGalShape: { value: gal.map((g) => new T.Vector4(g.pa, g.incl, g.spiral, g.gain)) },
-      uGalGain: { value: 1 }, uStars: { value: 1 }, uHaze: { value: 1 },
+      uGalGain: { value: 1 }, uHost: { value: new T.Vector4(0, 0, 1, 1) }, uHostShape: { value: new T.Vector4(2.4, 0.62, 1, 0) }, uStars: { value: 1 }, uHaze: { value: 1 },
       uNeb: { value: null }, uNebF: { value: new T.Vector3() }, uNebR: { value: new T.Vector3() }, uNebU: { value: new T.Vector3() },
       uNebTan: { value: new T.Vector2(1, 1) }, uNebGain: { value: 0 },
       uSrc: { value: new T.Vector3() }, uSrcParam: { value: new T.Vector3() },
@@ -241,6 +272,8 @@ export class SkyWorld {
     u.uShadow.value = s.lens.shadow;
     u.uShimmer.value = s.lens.shimmer;
     u.uGalGain.value = s.galaxies;
+    u.uHostShape.value.w = s.host.gain;
+    if (s.host.gain > 0) u.uHost.value.set(...s.host.dir, s.host.size);
     u.uStars.value = s.stars;
     u.uHaze.value = s.haze;
     u.uNebGain.value = s.nebula ? 1 : 0;
