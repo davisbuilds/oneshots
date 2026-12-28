@@ -19,7 +19,7 @@ const duration = Number(opt('--duration', FILM_DURATION));
 const quality = opt('--quality', 'cinema');
 const crf = opt('--crf', '18');
 const preset = opt('--preset', 'medium');
-const softwareGl = args.includes('--swiftshader');
+const softwareGl = args.includes('--swiftshader') || (process.platform === 'linux' && !args.includes('--hardware-gl'));
 
 const outDir = fileURLToPath(new URL('../output/', import.meta.url));
 mkdirSync(outDir, { recursive: true });

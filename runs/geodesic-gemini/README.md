@@ -83,5 +83,5 @@ Measured on **Apple MacBook Pro (Apple M5 Pro, 16-core GPU, 24 GB unified memory
 
 ## Limitations & Process Notes
 
-- Headless software rendering (`--swiftshader`) is supported via `tools/film.mjs --swiftshader` for CI reproducibility, though full 1920×804 cinema capture is dramatically faster on a hardware GPU (minutes on Apple Silicon vs. hours in software WebGL).
+- Headless software rendering (`--swiftshader`, enabled automatically on Linux) is supported for reproducibility, though full `1920 × 804` cinema capture is far faster on a hardware GPU (`5.2 min` on Apple M5 Pro Metal vs. `~8.4 s/frame` / `~6+ hours` estimated in CPU SwiftShader). Because software capture exceeds GitHub Actions' 120-minute **Run assets** job limit, the release assets (`geodesic.mp4`, `geodesic_score.wav`, and `SHA256SUMS`) are published manually from the verified local GPU build to release `run-geodesic-gemini`.
 - Visual iterations, self-critiques, and two independent review rounds (Claude Opus High) are documented chronologically in [process/PROGRESS.md](process/PROGRESS.md) with numbered WebP snapshots and native 1920×804 crops in `process/snapshots/`.

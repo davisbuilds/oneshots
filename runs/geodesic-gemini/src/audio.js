@@ -195,6 +195,20 @@ export function synthesizeScoreStereo(sampleRate = 48000, duration = FILM_DURATI
   return { left, right, sampleRate, duration };
 }
 
+export function resolveFilmPlaybackTime({
+  nowMs,
+  anchorMs,
+  anchorTime,
+  audioTime = null,
+  duration = FILM_DURATION,
+}) {
+  if (typeof audioTime === 'number' && Number.isFinite(audioTime)) {
+    return ((audioTime % duration) + duration) % duration;
+  }
+  const elapsedSec = Math.max(0, (nowMs - anchorMs) * 0.001);
+  return (((anchorTime + elapsedSec) % duration) + duration) % duration;
+}
+
 export class GeodesicAudioPlayer {
   constructor() {
     this.ctx = null;
@@ -203,6 +217,8 @@ export class GeodesicAudioPlayer {
     this.gain = null;
     this.muted = true;
     this.playing = false;
+    this.startedAtCtxTime = 0;
+    this.startedAtOffset = 0;
   }
 
   _ensureContext() {
@@ -258,13 +274,24 @@ export class GeodesicAudioPlayer {
     }
     this.stopSource();
     if (!isPlaying) return;
-    const offset = Math.max(0, Math.min(FILM_DURATION - 0.05, currentTime));
+    const wrapped = ((currentTime % FILM_DURATION) + FILM_DURATION) % FILM_DURATION;
+    const offset = Math.min(FILM_DURATION - 0.05, wrapped);
     const src = this.ctx.createBufferSource();
     src.buffer = this.buffer;
     src.loop = true;
     src.connect(this.gain);
     src.start(0, offset);
+    this.startedAtCtxTime = this.ctx.currentTime;
+    this.startedAtOffset = offset;
     this.source = src;
     this.playing = true;
+  }
+
+  getPlaybackTime() {
+    if (!this.playing || this.muted || !this.ctx || this.ctx.state !== 'running') {
+      return null;
+    }
+    const elapsed = Math.max(0, this.ctx.currentTime - this.startedAtCtxTime);
+    return (this.startedAtOffset + elapsed) % FILM_DURATION;
   }
 }

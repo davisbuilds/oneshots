@@ -1791,6 +1791,20 @@ function synthesizeScoreStereo(sampleRate = 48000, duration = FILM_DURATION) {
   return { left, right, sampleRate, duration };
 }
 
+function resolveFilmPlaybackTime({
+  nowMs,
+  anchorMs,
+  anchorTime,
+  audioTime = null,
+  duration = FILM_DURATION,
+}) {
+  if (typeof audioTime === 'number' && Number.isFinite(audioTime)) {
+    return ((audioTime % duration) + duration) % duration;
+  }
+  const elapsedSec = Math.max(0, (nowMs - anchorMs) * 0.001);
+  return (((anchorTime + elapsedSec) % duration) + duration) % duration;
+}
+
 class GeodesicAudioPlayer {
   constructor() {
     this.ctx = null;
@@ -1799,6 +1813,8 @@ class GeodesicAudioPlayer {
     this.gain = null;
     this.muted = true;
     this.playing = false;
+    this.startedAtCtxTime = 0;
+    this.startedAtOffset = 0;
   }
 
   _ensureContext() {
@@ -1854,14 +1870,25 @@ class GeodesicAudioPlayer {
     }
     this.stopSource();
     if (!isPlaying) return;
-    const offset = Math.max(0, Math.min(FILM_DURATION - 0.05, currentTime));
+    const wrapped = ((currentTime % FILM_DURATION) + FILM_DURATION) % FILM_DURATION;
+    const offset = Math.min(FILM_DURATION - 0.05, wrapped);
     const src = this.ctx.createBufferSource();
     src.buffer = this.buffer;
     src.loop = true;
     src.connect(this.gain);
     src.start(0, offset);
+    this.startedAtCtxTime = this.ctx.currentTime;
+    this.startedAtOffset = offset;
     this.source = src;
     this.playing = true;
+  }
+
+  getPlaybackTime() {
+    if (!this.playing || this.muted || !this.ctx || this.ctx.state !== 'running') {
+      return null;
+    }
+    const elapsed = Math.max(0, this.ctx.currentTime - this.startedAtCtxTime);
+    return (this.startedAtOffset + elapsed) % FILM_DURATION;
   }
 }
 
@@ -2965,8 +2992,15 @@ function boot() {
   let lastPtrX = 0;
   let lastPtrY = 0;
   let lastFrameTs = performance.now();
+  let filmAnchorTs = lastFrameTs;
+  let filmAnchorTime = 0.0;
   let smoothFrameMs = 16.6;
   let lastHudTs = 0;
+
+  function anchorFilmClock(timeSec, nowMs = performance.now()) {
+    filmAnchorTs = nowMs;
+    filmAnchorTime = timeSec;
+  }
 
   function enterExploreFromCurrent(frameState) {
     if (appState.mode === 'explore') return;
@@ -3053,6 +3087,7 @@ function boot() {
       } else {
         appState.playing = !appState.playing;
       }
+      anchorFilmClock(appState.filmTime);
       audio.sync(appState.filmTime, appState.playing && appState.mode === 'film');
       renderNow(true);
     },
@@ -3063,11 +3098,13 @@ function boot() {
         appState.mode = 'film';
         appState.overrides.spin = null;
         appState.playing = true;
+        anchorFilmClock(appState.filmTime);
         audio.sync(appState.filmTime, true);
       }
       renderNow(true);
     },
     onToggleAudio() {
+      anchorFilmClock(appState.filmTime);
       audio.setMuted(!audio.muted, appState.filmTime, appState.playing && appState.mode === 'film');
       renderNow(true);
     },
@@ -3080,6 +3117,7 @@ function boot() {
     onSeek(sec) {
       appState.filmTime = Math.max(0, Math.min(FILM_DURATION, sec));
       appState.mode = 'film';
+      anchorFilmClock(appState.filmTime);
       audio.sync(appState.filmTime, appState.playing);
       renderNow(true);
     },
@@ -3199,11 +3237,13 @@ function boot() {
       e.preventDefault();
       if (appState.mode === 'film') {
         appState.playing = !appState.playing;
+        anchorFilmClock(appState.filmTime);
         audio.sync(appState.filmTime, appState.playing);
       } else {
         appState.mode = 'film';
         appState.overrides.spin = null;
         appState.playing = true;
+        anchorFilmClock(appState.filmTime);
         audio.sync(appState.filmTime, true);
       }
       renderNow(true);
@@ -3216,6 +3256,7 @@ function boot() {
       if (next) rays.rebuild(buildFrameState().spin);
       renderNow(true);
     } else if (e.key === 'm' || e.key === 'M') {
+      anchorFilmClock(appState.filmTime);
       audio.setMuted(!audio.muted, appState.filmTime, appState.playing && appState.mode === 'film');
       renderNow(true);
     }
@@ -3246,10 +3287,16 @@ function boot() {
 
     const dtSec = dtMs * 0.001;
     if (appState.mode === 'film' && appState.playing) {
-      appState.filmTime += dtSec;
-      if (appState.filmTime >= FILM_DURATION) {
-        appState.filmTime = 0.0;
-        audio.sync(0.0, true);
+      const audioTime = audio.getPlaybackTime();
+      appState.filmTime = resolveFilmPlaybackTime({
+        nowMs: now,
+        anchorMs: filmAnchorTs,
+        anchorTime: filmAnchorTime,
+        audioTime,
+        duration: FILM_DURATION,
+      });
+      if (audioTime !== null) {
+        anchorFilmClock(appState.filmTime, now);
       }
     } else if (appState.mode === 'explore') {
       appState.exploreTime += dtSec;

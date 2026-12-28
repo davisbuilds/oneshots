@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FILM_DURATION, evaluateFilmTimeline } from '../src/timeline.js';
+import { GeodesicAudioPlayer, resolveFilmPlaybackTime } from '../src/audio.js';
 import { computeTelemetry, observerFourVelocity, worldToKerr } from '../src/physics.js';
 
 test('Film timeline is C1-continuous across all 2520 frames with zero jumps or view flips', () => {
@@ -71,4 +72,41 @@ test('Exact Schwarzschild ISCO orbital speed equals 0.500 c in telemetry', () =>
     Math.abs(tel.vOverC - 0.5) < 1e-4,
     `Schwarzschild ISCO v/c should be 0.500, got ${tel.vOverC}`,
   );
+});
+
+test('Film playback clock stays synchronized with audio and wall time across large frame gaps', () => {
+  const wallAfterGap = resolveFilmPlaybackTime({
+    nowMs: 6000,
+    anchorMs: 1000,
+    anchorTime: 10.0,
+    audioTime: null,
+    duration: FILM_DURATION,
+  });
+  assert.ok(Math.abs(wallAfterGap - 15.0) < 1e-6, `Expected 15.0s after 5s gap, got ${wallAfterGap}`);
+
+  const player = new GeodesicAudioPlayer();
+  player.muted = false;
+  player.playing = true;
+  player.ctx = { state: 'running', currentTime: 105.0 };
+  player.startedAtCtxTime = 100.0;
+  player.startedAtOffset = 12.5;
+
+  const synced = resolveFilmPlaybackTime({
+    nowMs: 1200,
+    anchorMs: 1000,
+    anchorTime: 12.5,
+    audioTime: player.getPlaybackTime(),
+    duration: FILM_DURATION,
+  });
+  assert.ok(Math.abs(synced - 17.5) < 1e-6, `Expected audio-locked 17.5s, got ${synced}`);
+
+  player.ctx.currentTime = 100.0 + FILM_DURATION + 2.25;
+  const wrapped = resolveFilmPlaybackTime({
+    nowMs: 2000,
+    anchorMs: 1000,
+    anchorTime: 12.5,
+    audioTime: player.getPlaybackTime(),
+    duration: FILM_DURATION,
+  });
+  assert.ok(Math.abs(wrapped - 14.75) < 1e-6, `Expected wrapped 14.75s, got ${wrapped}`);
 });

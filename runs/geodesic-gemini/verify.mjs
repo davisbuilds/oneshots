@@ -8,9 +8,14 @@ function meanAbsDiff(a, b) {
   return sum / Math.max(1, len);
 }
 
+const chromeArgs =
+  process.platform === 'linux'
+    ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+    : ['--use-gl=angle', '--enable-webgl', '--ignore-gpu-blocklist'];
+
 const browser = await launchBrowser({
   headless: true,
-  args: ['--use-gl=angle', '--enable-webgl', '--ignore-gpu-blocklist'],
+  args: chromeArgs,
 });
 
 try {
