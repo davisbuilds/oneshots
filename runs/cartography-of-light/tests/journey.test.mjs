@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../vendor/three.global.js';
+
+const { DURATION, FPS, PHASES, TRANSITIONS, SEGMENTS } = await import('../src/timeline.js');
+const { direct, dot, LOG_SCALE, DEFAULTS } = await import('../src/director.js');
+const { bench } = await import('../src/worlds/bench.js');
+const { telemetry } = await import('../src/telemetry.js');
+const { minimumDeviation, sellmeier, skewIndex } = await import('../src/physics/prism.js');
+const { scoreCues } = await import('../src/audio/cues.js');
+const { renderScore } = await import('../src/audio/score.js');
+const RAD = Math.PI / 180;
+
+test('six phases and five transitions tile the film without gaps', () => {
+  assert.equal(PHASES.length, 6);
+  assert.equal(TRANSITIONS.length, 5);
+  assert.ok(DURATION >= 90 && DURATION <= 105);
+  assert.equal(SEGMENTS[0].start, 0);
+  assert.equal(SEGMENTS.at(-1).end, DURATION);
+  SEGMENTS.slice(1).forEach((s, i) => assert.equal(s.start, SEGMENTS[i].end));
+  PHASES.forEach((p) => assert.ok(p.end - p.start >= 14 && p.end - p.start <= 17, p.id));
+  TRANSITIONS.forEach((p) => assert.ok(p.end - p.start >= 2.5 && p.end - p.start <= 4, p.id));
+});
+
+test('the journey starts and ends at a centimetre and peaks near 10^20 m', () => {
+  assert.ok(Math.abs(LOG_SCALE(0) + 2) < 0.7);
+  assert.ok(Math.abs(LOG_SCALE(DURATION) + 2) < 0.7);
+  const peak = Math.max(...Array.from({ length: 1040 }, (_, i) => LOG_SCALE(i / 10)));
+  assert.ok(peak > 19.5 && peak < 20.5, String(peak));
+});
+
+test('the camera never cuts: direction, exposure and scale move continuously', () => {
+  let last = direct(0);
+  let swing = 0;
+  for (let f = 1; f < DURATION * FPS; f++) {
+    const s = direct(f / FPS);
+    swing = Math.max(swing, Math.acos(Math.min(1, dot(s.F, last.F))) / RAD);
+    assert.ok(Math.abs(Math.log2(s.exposure / last.exposure)) < 0.2, `exposure at ${f / FPS}`);
+    assert.ok(Math.abs(s.scale - last.scale) < 0.35, `scale at ${f / FPS}`);
+    assert.ok(Math.abs(s.tan[0] / last.tan[0] - 1) < 0.06, `lens at ${f / FPS}`);
+    last = s;
+  }
+  assert.ok(swing < 4.5, `largest turn in one frame ${swing.toFixed(2)} degrees`);
+});
+
+test('state is a pure function of time', () => {
+  const strip = (s) => JSON.stringify(s, (k, v) => (typeof v === 'function' ? undefined : v));
+  for (const t of [3, 16, 27, 42, 51, 60, 69, 80, 87, 99]) {
+    const a = strip(direct(t));
+    direct(t + 20);
+    assert.equal(strip(direct(t)), a);
+  }
+});
+
+test('the bench ray obeys the analytic prism deviation law', () => {
+  const b = bench({ glass: 'N-SF11', incidence: 0, apex: 60, sunAz: -22, sunEl: 7, designEl: 7 });
+  const n = skewIndex(sellmeier('N-SF11', 587.5618), 7 * RAD);
+  const i1 = b.incidenceDeg * RAD;
+  const r1 = Math.asin(Math.sin(i1) / n);
+  const i2 = Math.asin(n * Math.sin(60 * RAD - r1));
+  assert.ok(Math.abs((i1 + i2) / RAD - 60 - b.deviationDeg) < 0.05);
+  assert.ok(b.deviationDeg >= minimumDeviation(n, 60) / RAD - 1e-6);
+  assert.ok(b.fan.every((f) => f.lit > 0));
+  assert.ok(b.fan.length >= 24);
+});
+
+test('glasses order by dispersion, and diamond traps the beam at 60 degrees', () => {
+  const at = (glass, apex = 60) => bench({ glass, incidence: 0, apex, sunAz: -22, sunEl: 7, designEl: 7 });
+  assert.ok(at('N-SF11').dispersionDeg > 4 * at('N-BK7').dispersionDeg);
+  assert.ok(at('N-BK7').dispersionDeg > at('Fused Silica').dispersionDeg);
+  assert.equal(at('Diamond').transmitted, false);
+  assert.equal(at('Diamond', 36).transmitted, true);
+});
+
+test('telemetry reads every phase from live state', () => {
+  const seen = new Set();
+  for (const p of PHASES) {
+    const s = direct((p.start + p.end) / 2);
+    const d = telemetry(s, DEFAULTS, { tau: 1 });
+    seen.add(d.id);
+    assert.ok(d.equation.length > 3 && d.rows.length >= 5, p.id);
+    d.rows.forEach((r) => assert.ok(!/NaN|undefined/.test(r.value), `${p.id}: ${r.label} = ${r.value}`));
+  }
+  assert.equal(seen.size, 6);
+  const lens = direct(42);
+  const heavy = telemetry(lens, { ...DEFAULTS, lensMass: 2 }, {});
+  assert.notDeepEqual(heavy.rows, telemetry(lens, DEFAULTS, {}).rows);
+});
+
+test('the score is deterministic, stereo, unclipped and never silent', () => {
+  const job = { sampleRate: 24000, duration: DURATION, cues: scoreCues() };
+  const a = renderScore(job);
+  const b = renderScore(job);
+  assert.equal(a.left.length, 24000 * DURATION);
+  assert.deepEqual(a.left.subarray(480000, 480400), b.left.subarray(480000, 480400));
+  assert.ok(a.peak <= 1);
+  let side = 0;
+  for (let s = 1; s < DURATION - 2; s++) {
+    let e = 0;
+    for (let i = s * 24000; i < (s + 1) * 24000; i++) {
+      e += a.left[i] ** 2;
+      side += (a.left[i] - a.right[i]) ** 2;
+    }
+    assert.ok(Math.sqrt(e / 24000) > 0.004, `second ${s}`);
+  }
+  assert.ok(side > 100);
+});
