@@ -6,7 +6,7 @@ import { henyeyGreenstein } from '../physics/nebula.js';
 import { wavelengthRgb } from '../physics/spectrum.js';
 import { sellmeier } from '../physics/prism.js';
 import { AU, RAD, clamp } from '../physics/constants.js';
-import { radiusFraction } from '../telemetry.js';
+import { radiusFraction } from '../director.js';
 import { dot } from '../director.js';
 
 const INK = 'rgba(244,236,220,';

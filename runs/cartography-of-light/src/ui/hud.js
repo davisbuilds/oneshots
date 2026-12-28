@@ -1,5 +1,5 @@
 import { PHASES, TRANSITIONS, DURATION, phaseIndexAt, segmentAt } from '../timeline.js';
-import { LOG_SCALE, DEFAULTS, SUN_EL } from '../director.js';
+import { scaleProfile, DEFAULTS, SUN_EL } from '../director.js';
 import { telemetry, sup, length } from '../telemetry.js';
 import { GLASS } from '../physics/prism.js';
 import { Diagram } from './diagram.js';
@@ -216,7 +216,7 @@ export class Hud {
     const top = 12;
     const base = h - 22;
     const Y = (e) => base - ((e + 3) / 24) * (base - top);
-    if (!this.curve) this.curve = Array.from({ length: 261 }, (_, i) => { const t = (i / 260) * DURATION; return [X(t), Y(LOG_SCALE(t))]; });
+    if (!this.curve) this.curve = scaleProfile().map((e, i) => [X((i / 260) * DURATION), Y(e)]);
     g.font = '11px "IBM Plex Mono", monospace';
     g.textAlign = 'right';
     for (const e of [20, 10, 0]) {
@@ -237,7 +237,7 @@ export class Hud {
     g.lineWidth = 1.2;
     g.stroke();
     trace(x);
-    g.lineTo(x, Y(LOG_SCALE(state.t)));
+    g.lineTo(x, Y(state.scale));
     g.strokeStyle = '#efc074';
     g.lineWidth = 2;
     g.stroke();
@@ -268,7 +268,7 @@ export class Hud {
       g.fillStyle = '#fff6e2';
       g.fillText(name, X(t) + (g.textAlign === 'right' ? -7 : 7), top + 4);
     }
-    const y = Y(LOG_SCALE(state.t));
+    const y = Y(state.scale);
     g.strokeStyle = 'rgba(239,192,116,0.7)';
     g.lineWidth = 1;
     g.beginPath(); g.moveTo(x, top - 6); g.lineTo(x, base); g.stroke();
@@ -278,7 +278,7 @@ export class Hud {
     c.setAttribute('aria-valuetext', `${length(10 ** state.scale)}, ${PHASES[active].name}`);
     const mm = String(Math.floor(state.t / 60)).padStart(1, '0');
     this.clock.textContent = `${mm}:${(state.t % 60).toFixed(1).padStart(4, '0')}`;
-    this.scaleText.innerHTML = `Scale 10<sup>${state.scale.toFixed(1).replace('-', '−')}</sup> m`;
+    this.scaleText.innerHTML = `Camera distance 10<sup>${state.scale.toFixed(1).replace('-', '−')}</sup> m`;
   }
 
   status({ playing, sound, perf }) {

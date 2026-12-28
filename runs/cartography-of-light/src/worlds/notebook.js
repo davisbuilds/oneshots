@@ -1,5 +1,6 @@
 import { NOTE, bench } from './bench.js';
 import { wavelengthRgb } from '../physics/spectrum.js';
+import { scaleProfile } from '../director.js';
 
 const T = globalThis.THREE;
 const PX = 72;
@@ -102,13 +103,26 @@ export function drawNotebook(sunAz, sunEl) {
   text('Itinerary of one photon', 92, 116, 62);
   line(94, 136, 560, 133, 1.8, `${sepia}0.7)`);
 
+  const power = (exponent, x, y, size = 37) => {
+    const f = (px) => { g.font = `italic ${px}px "Instrument Serif", serif`; };
+    f(size);
+    const lead = g.measureText('10').width;
+    const unit = g.measureText('m').width;
+    f(size * 0.66);
+    const top = g.measureText(exponent).width;
+    const from = x - (lead + top + 9 + unit) / 2;
+    const style = `${sepia}0.95)`;
+    text('10', from, y, size, { style });
+    text(exponent, from + lead + 2, y - size * 0.36, size * 0.66, { style });
+    text('m', from + lead + top + 9, y, size, { style });
+  };
   const stops = [
-    { x: 150, y: 290, name: 'core', scale: '10⁻² m' },
-    { x: 372, y: 236, name: 'nebula', scale: '10¹⁷ m' },
-    { x: 610, y: 300, name: 'lens', scale: '10²⁰ m' },
-    { x: 826, y: 232, name: 'comet', scale: '10⁴ m' },
-    { x: 902, y: 1180, name: 'air', scale: '10⁴ m' },
-    { x: 640, y: 1270, name: 'prism', scale: '10⁻² m' },
+    { x: 150, y: 382, name: 'core', scale: '−2' },
+    { x: 372, y: 328, name: 'nebula', scale: '17' },
+    { x: 610, y: 392, name: 'lens', scale: '20' },
+    { x: 826, y: 324, name: 'comet', scale: '4' },
+    { x: 640, y: 590, name: 'air', scale: '4' },
+    { x: 330, y: 610, name: 'prism', scale: '−1' },
   ];
   const route = (a, b, bow) => {
     const pts = [];
@@ -153,27 +167,38 @@ export function drawNotebook(sunAz, sunEl) {
   for (let k = 0; k < 7; k++) line(816, 246 - k * 1.4, 902, 214 - k * 9, 1.3, `${ink}${0.62 - k * 0.05})`, 0.8);
   line(816, 250, 912, 268, 1.8, `${ink}0.75)`);
   line(816, 253, 910, 276, 1.0, `${ink}0.5)`);
-  const { land } = bench({ glass: 'N-SF11', incidence: 0, apex: 60, sunAz, sunEl, designEl: sunEl });
+  const { land, ray } = bench({ glass: 'N-SF11', incidence: 0, apex: 60, sunAz, sunEl, designEl: sunEl });
   const end = worldToPage(land[0], land[2]);
-  route([838, 392], [end[0] - 3, end[1] - 24], -0.05);
-  route([end[0] + 3, end[1] + 24], [912, 1112], -0.05);
+  const exit = ray.points[ray.points.length - 1];
+  const from = worldToPage(exit[0], exit[2]);
+  const slope = (end[1] - from[1]) / (end[0] - from[0]);
+  const onRay = (x) => [x, end[1] + (x - end[0]) * slope];
+  route([842, 392], [762, 516], 0.22);
+  circle(640, 700, 190, 2.4, `${ink}0.8)`, Math.PI * 1.22, Math.PI * 1.78);
+  circle(640, 700, 202, 1.1, `${ink}0.45)`, Math.PI * 1.21, Math.PI * 1.79);
+  for (let k = 0; k < 9; k++) line(550 + k * 22, 538 + Math.abs(k - 4) * 5, 546 + k * 22, 550 + Math.abs(k - 4) * 5, 1.2, `${ink}0.4)`, 0.4);
+  route([510, 524], [396, 520], -0.18);
+  line(330, 476, 284, 556, 2.6);
+  line(284, 556, 376, 556, 2.6);
+  line(376, 556, 330, 476, 2.6);
+  route([272, 548], onRay(104), 0.13);
+  for (let x = 118; x < end[0] - 26; x += 28) stroke([onRay(x), onRay(x + 15)], 2.8, `${sepia}0.85)`);
   circle(end[0], end[1], 17, 2.2, `${ink}0.75)`);
-  text('500.7 nm', end[0] - 34, end[1] - 150, 30, { align: 'right', style: `${sepia}0.9)` });
-  line(end[0] - 60, end[1] - 138, end[0] - 14, end[1] - 24, 1.3, `${sepia}0.7)`);
-
-  circle(900, 1330, 190, 2.4, `${ink}0.8)`, Math.PI * 1.22, Math.PI * 1.78);
-  circle(900, 1330, 202, 1.1, `${ink}0.45)`, Math.PI * 1.21, Math.PI * 1.79);
-  for (let k = 0; k < 9; k++) line(810 + k * 22, 1168 + Math.abs(k - 4) * 5, 806 + k * 22, 1180 + Math.abs(k - 4) * 5, 1.2, `${ink}0.4)`, 0.4);
-  route([806, 1190], [688, 1252], 0.12);
-  line(640, 1216, 594, 1296, 2.6);
-  line(594, 1296, 686, 1296, 2.6);
-  line(686, 1296, 640, 1216, 2.6);
-  stops.forEach((s, i) => {
-    const below = i < 4 ? 92 : i === 4 ? 58 : 60;
-    const x = s.x + (i === 5 ? 0 : i === 4 ? -6 : 0);
-    text(s.name, x, s.y + below, 40, { align: 'center' });
-    text(s.scale, x, s.y + below + 40, 37, { align: 'center', style: `${sepia}0.95)` });
+  text('500.7 nm', end[0] - 34, end[1] - 172, 30, { align: 'right', style: `${sepia}0.9)` });
+  line(end[0] - 60, end[1] - 160, end[0] - 12, end[1] - 24, 1.3, `${sepia}0.7)`);
+  stops.forEach((q) => {
+    text(q.name, q.x, q.y, 40, { align: 'center' });
+    power(q.scale, q.x, q.y + 40);
   });
+
+  const px = (i) => 676 + i * 290;
+  const py = (e) => 1330 - ((e + 2) / 22.5) * 210;
+  line(px(0), py(21), px(0), py(-2), 2);
+  line(px(0), py(-2), px(1.03), py(-2), 2);
+  power('20', 634, py(20) + 10, 28);
+  power('−2', 634, py(-2) + 10, 28);
+  stroke(scaleProfile().map((e, i) => [px(i / 260), py(e)]), 2.4, `${sepia}0.9)`);
+  text('how far away the eye was', px(0.5), 1386, 32, { align: 'center' });
 
   rich([['θ', 50], ['2', 28, -18, 3], ['=  4GM', 50, 0, 14], ['/ c', 50, 0, 6], ['2', 28, -18, 3], ['·  D', 50, 0, 12], ['ls', 28, 13, 2], ['/ D', 50, 0, 8], ['l', 28, 13, 2], ['D', 50, 0, 6], ['s', 28, 13, 2]], 92, 1126);
   const after = rich([['σ  ∝  λ', 50], ['−4', 30, -20, 4]], 92, 1202);

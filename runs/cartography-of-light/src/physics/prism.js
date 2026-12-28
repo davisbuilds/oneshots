@@ -54,12 +54,14 @@ export const reflect = (dir, normal) => add(dir, scale(normal, -2 * dot(dir, nor
 
 export function fresnel(cosI, n1, n2) {
   const s = (n1 / n2) * Math.sqrt(Math.max(0, 1 - cosI * cosI));
-  if (s >= 1) return { Rs: 1, Rp: 1, R: 1, T: 0 };
+  if (s >= 1) return { Rs: 1, Rp: 1, R: 1, Ts: 0, Tp: 0, T: 0 };
   const cosT = Math.sqrt(1 - s * s);
   const Rs = ((n1 * cosI - n2 * cosT) / (n1 * cosI + n2 * cosT)) ** 2;
   const Rp = ((n1 * cosT - n2 * cosI) / (n1 * cosT + n2 * cosI)) ** 2;
-  const R = (Rs + Rp) / 2;
-  return { Rs, Rp, R, T: 1 - R };
+  const power = (n2 * cosT) / (n1 * cosI);
+  const Ts = power * ((2 * n1 * cosI) / (n1 * cosI + n2 * cosT)) ** 2;
+  const Tp = power * ((2 * n1 * cosI) / (n2 * cosI + n1 * cosT)) ** 2;
+  return { Rs, Rp, R: (Rs + Rp) / 2, Ts, Tp, T: (Ts + Tp) / 2 };
 }
 
 export function minimumDeviation(n, apexDeg) {
@@ -157,8 +159,8 @@ export function tracePrism(origin, dir, planes, n, maxBounces = 6) {
   let d = refract(dir, normal, 1 / n);
   const points = [origin, p];
   const planesHit = [enter.plane];
-  let ts = 1 - f.Rs;
-  let tp = 1 - f.Rp;
+  let ts = f.Ts;
+  let tp = f.Tp;
   let blind = f.T;
   for (let i = 0; i < maxBounces; i++) {
     const hit = intersectConvex(p, d, planes, true);
@@ -170,7 +172,7 @@ export function tracePrism(origin, dir, planes, n, maxBounces = 6) {
     const g = fresnel(dot(d, nOut), n, 1);
     const out = refract(d, scale(nOut, -1), n);
     if (out && g.T > 0.05) {
-      return { points, planesHit, transmitted: true, internalReflections: i, throughput: (ts * (1 - g.Rs) + tp * (1 - g.Rp)) / 2, unpolarisedThroughput: blind * g.T, dir: normalize(out) };
+      return { points, planesHit, transmitted: true, internalReflections: i, throughput: (ts * g.Ts + tp * g.Tp) / 2, unpolarisedThroughput: blind * g.T, dir: normalize(out) };
     }
     ts *= g.Rs;
     tp *= g.Rp;

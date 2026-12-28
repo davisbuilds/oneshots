@@ -1,12 +1,12 @@
 import { STAR, meanFreePathAt, opticalDepthToSurface, scatteringCount, quadraticLimbDarkening } from './physics/star.js';
 import { henyeyGreenstein, extinctionRatio, extinctionMagnitudes, LINES } from './physics/nebula.js';
-import { imagePositions, totalMagnification } from './physics/lens.js';
+import { imagePositions, totalMagnification, massFromLength } from './physics/lens.js';
 import { grainFromBeta, tailSeparation, netAcceleration } from './physics/comet.js';
 import { airmass, opticalDepthToSpace, rayleighRatio, miePhase } from './physics/atmosphere.js';
 import { bandName, wavelengthRgb } from './physics/spectrum.js';
-import { AU, LIGHT_YEAR, RAD, clamp, mix } from './physics/constants.js';
+import { AU, LIGHT_YEAR, M_SUN, RAD, clamp, mix } from './physics/constants.js';
 import { smooth } from './timeline.js';
-import { SCATTER, dot } from './director.js';
+import { SCATTER, RULER, dot, radiusFraction } from './director.js';
 
 const SUP = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '.': '·' };
 export const sup = (n) => String(n).split('').map((c) => SUP[c] ?? c).join('');
@@ -28,8 +28,6 @@ export function length(m) {
   if (m >= 1e-3) return `${(m * 1e3).toFixed(1)} mm`;
   return `${sci(m, 2)} m`;
 }
-
-export const radiusFraction = (t) => clamp(t / 10.6, 0, 1) ** 0.55;
 
 export function photonWavelength(t) {
   if (t < 10.6) {
@@ -77,7 +75,7 @@ export function telemetry(state, params, probe = {}) {
       row('Limb darkening at μ = 0.3', r2(quadraticLimbDarkening(0.3), 2));
       row('Horizon angle cosine μ', r2(mu, 3));
       row('Photosphere', '11,000 K');
-      row('Altitude', length(Math.max(0, d - 60) * 5.8e7));
+      row('Altitude', length(Math.max(0, d - 60) * RULER.star));
     }
   } else if (id === 'nebula') {
     const tau = probe.tau ?? NaN;
@@ -95,12 +93,13 @@ export function telemetry(state, params, probe = {}) {
     const u = beta / Math.max(L.thetaE, 1e-9);
     const [plus, minus] = imagePositions(beta, L.thetaE);
     out.equation = 'β = θ − θ_E² / θ ,  α̂ = 4GM / c²b';
+    row('Lens mass M', `${sci(massFromLength(L.length * RULER.galaxy) / M_SUN, 1)} M☉`);
     row('Einstein radius θ_E', `${r2(deg(L.thetaE))}°`);
     row('Source offset β', `${r2(deg(beta))}°`);
     row('Image positions θ₊, θ₋', `${r2(deg(plus), 1)}°, ${r2(deg(minus), 1)}°`);
     row('Total magnification μ', u < 0.004 ? '> 250' : r2(totalMagnification(u)));
     row('Deflection α̂ at the ring', `${r2(deg(L.length / (L.thetaE * L.dist)))}°`);
-    out.note = 'The lens is drawn far stronger than any known one, so that its ring is wide enough to see.';
+    out.note = 'This is the mass of a cluster of galaxies in one dark body, chosen so the ring is wide enough to see.';
   } else if (id === 'comet') {
     const beta = params.dustBeta;
     out.equation = 'β = F_rad / F_grav = 0.57 Q / ρa';
@@ -109,7 +108,7 @@ export function telemetry(state, params, probe = {}) {
     row('Net solar pull on grain', r2(netAcceleration(AU, beta) * 1e3), 'mm s⁻²');
     row('Dust to ion tail angle', `${r2(deg(once(`sep${beta}|${params.windAngle}`, () => tailSeparation(beta, 1e10, -params.windAngle * RAD))), 1)}°`);
     row('Solar-wind aberration', `${r2(params.windAngle, 1)}°`);
-    row('Range to nucleus', length(10 ** state.scale));
+    row('Range to nucleus', length(state.comet.d * RULER.comet));
   } else if (id === 'air') {
     const h = state.air?.h ?? 1;
     const el = state.air?.localSun ?? params.sunElevation;

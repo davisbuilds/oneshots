@@ -62,7 +62,7 @@ export class Engine {
     this.noise = await step('Condensing noise', () => bakeNoise(this.screen));
     this.shared = {
       uR: { value: new T.Vector3() }, uU: { value: new T.Vector3() }, uF: { value: new T.Vector3() }, uTan: { value: new T.Vector2() },
-      uJit: { value: new T.Vector2() }, uPix: { value: 0.001 }, uSeed: { value: 0 }, uTime: { value: 0 }, uNoise: { value: this.noise },
+      uJit: { value: new T.Vector2() }, uPix: { value: 0.001 }, uSeed: { value: 0 }, uFine: { value: 0 }, uTime: { value: 0 }, uNoise: { value: this.noise },
     };
     const m = new T.Matrix3();
     const { R, U, F } = SOURCE_BASIS;
@@ -192,8 +192,9 @@ export class Engine {
       this.drawScene(this.ice.scene, this.hdr);
     }
     const size = Math.hypot(p.head[0], p.head[1], p.head[2]);
-    if (p.points.length > 1 && p.power > 0.002) {
-      const points = p.points.map(([x, y, z, g]) => [x, y, z, g * p.power * 2.4]);
+    const trail = p.trail ?? p.power;
+    if (p.points.length > 1 && trail > 0.002) {
+      const points = p.points.map(([x, y, z, g]) => [x, y, z, g * trail * 2.4]);
       this.trail.update({ points, color: p.color, width: 0.0021 * size * (this.state?.tan?.[1] ?? 0.25) * 4 }, this.viewProj, [2 / this.w, 2 / this.h]);
       this.drawScene(this.trail.scene, this.hdr);
     }
@@ -248,11 +249,13 @@ export class Engine {
     if (a.star && b.star && a.star.d > 60) slide += Math.abs(Math.log(b.star.d / a.star.d)) * span * Math.min(1, 60 / a.star.d / a.tan[1]);
     if (a.nebula && b.nebula && !a.nebula.offscreen) slide += Math.hypot(...a.nebula.cam.map((v, k) => b.nebula.cam[k] - v)) / Math.max(0.12, a.nebula.d) * span * 0.5;
     if (a.air && b.air && a.air.cloud > 0) slide += Math.hypot(...a.air.cam.map((v, k) => b.air.cam[k] - v)) / Math.max(1.2, a.air.h - 6) / a.tan[0] * this.w * 0.5;
-    return Math.min(cap, Math.max(base, Math.ceil((swing + slide) * 1.1)));
+    const least = Math.round(base * (a.star?.inside > 0.002 ? 1.75 : a.room && t > 89 ? 2.5 : 1));
+    return Math.min(cap, Math.max(least, Math.ceil((swing + slide) * 1.1)));
   }
 
   live(t) {
     this.beat = ((this.beat ?? 0) + 1) % 1024;
+    this.shared.uFine.value = 0;
     const s = this.sample(t, (this.beat % 16) + 1, 0, this.beat % 2 === 1);
     const near = this.last && Math.abs(this.last.t - t) < 0.12;
     this.post.resolve(this.hdr, s, near ? this.last : null, 0.86);
@@ -263,6 +266,7 @@ export class Engine {
 
   render(t, { samples = 1, adaptive = false, shutter = true, progressive = false, frame = 0, target: dest = null } = {}) {
     if (!progressive) this.count = 0;
+    this.shared.uFine.value = 1;
     if (adaptive) samples = this.steps(t, samples);
     let state;
     for (let i = 0; i < samples; i++) {

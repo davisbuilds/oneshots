@@ -34,8 +34,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #status { min-height: 1.4em; font-size: 14px !important; }
 .failed #intro .actions { display: none; }
 
-#titles { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 0 28px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.45); }
-#titles > div { position: absolute; left: 5.2%; bottom: 9.5%; opacity: 0; }
+#titles { position: fixed; inset: 0; pointer-events: none; }
+#titles > div { position: absolute; left: 5.2%; bottom: 9.5%; opacity: 0; text-shadow: 0 0 28px rgba(0, 0, 0, calc(0.55 * var(--shade, 1))), 0 1px 3px rgba(0, 0, 0, calc(0.45 * var(--shade, 1))); }
 #titles .big { font: 400 clamp(40px, 5.6vw, 110px)/1 "Instrument Serif", serif; letter-spacing: -0.015em; }
 #titles .name { font: 400 clamp(24px, 2.35vw, 46px)/1.05 "Instrument Serif", serif; }
 #titles .name span { color: var(--gold); margin-right: 0.55em; }

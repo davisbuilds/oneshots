@@ -3,6 +3,10 @@ import { C, G } from './constants.js';
 export const schwarzschildRadius = (mass) => (2 * G * mass) / (C * C);
 export const deflectionAngle = (mass, impact) => (4 * G * mass) / (C * C * impact);
 
+export const shadowAngle = (mass, dLens) => (1.5 * Math.sqrt(3) * schwarzschildRadius(mass)) / dLens;
+export const SHADOW_PER_LENGTH = 0.75 * Math.sqrt(3);
+export const massFromLength = (length) => (length * C * C) / (4 * G);
+
 export function einsteinRadius(mass, dLens, dSource, dLensSource = dSource - dLens) {
   return Math.sqrt(((4 * G * mass) / (C * C)) * (dLensSource / (dLens * dSource)));
 }

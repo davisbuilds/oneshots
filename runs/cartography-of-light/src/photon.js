@@ -43,11 +43,14 @@ function intoGlass(t, { beam }) {
     const r = Math.hypot(...p);
     return blend(from(X2(CLOUD), Y2(CLOUD)).map((v) => v * r), p, join);
   };
-  const points = Array.from({ length: 32 }, (_, i) => {
-    const u = i / 31;
-    return [...ray(back + u * Math.max(28, back * 0.55)), Math.exp(-u * 3.4) * (1 - u)];
+  const count = 120;
+  const points = Array.from({ length: count }, (_, i) => {
+    const u = i / (count - 1);
+    const d = back + u * Math.max(28, back * 0.55);
+    return [...ray(d), Math.exp(-u * 3.4) * (1 - u) * beam.seen(d)];
   });
-  return { head: ray(back), points, power: beam.seen(back) * mix(1, 1.9, window01(CLOUD + 0.2, CLOUD + 0.9, 88.6, 89.6, t)), burst: 2.4 * flash(t, CLOUD) * beam.seen(back) };
+  const trail = mix(1, 1.9, window01(CLOUD + 0.2, CLOUD + 0.9, 88.6, 89.6, t));
+  return { head: ray(back), points, trail, power: beam.seen(back) * trail, burst: 2.4 * flash(t, CLOUD) * beam.seen(back) };
 }
 
 function throughGlass(t, { beam }) {
@@ -62,7 +65,7 @@ function throughGlass(t, { beam }) {
     const u = i / 39;
     return [...beam.after(here - u * (11 + 5 * smooth(slow, total, s))), Math.exp(-u * 3.2) * (1 - u) * (landed ? 1 - smooth(0.4, 2.9, down) : 1)];
   });
-  const power = landed ? mix(0.62, 1.25, Math.exp(-down * 0.9)) : 1;
+  const power = landed ? mix(0.95, 1.7, Math.exp(-down * 0.5)) : 1;
   return { head: beam.after(here), points, power, pure: smooth(GLASS + 0.05, GLASS + 0.9, t), burst: 1.5 * flash(t, GLASS) + 1.5 * flash(t, PAGE) };
 }
 
@@ -135,7 +138,8 @@ export function photonAt(t, view) {
     if (leave > 0) p = blend(p, unit, leave);
     points.push([...p, Math.exp(-u * 3.8) * (1 - u) * lit]);
   }
-  const out = { head: points[0].slice(0, 3), points, power: power * mix(1, 0.8, leave), color: white, burst };
+  const lift = 1 + 1.9 * window01(39.6, 41, 43.2, 44.6, t);
+  const out = { head: points[0].slice(0, 3), points, power: power * lift * mix(1, 0.8, leave), color: white, burst };
   const grain = window01(ICE - 1.5, ICE - 0.6, ICE + 0.5, ICE + 1.5, t);
   if (grain > 0) {
     const d = Math.max(0, ICE - t);

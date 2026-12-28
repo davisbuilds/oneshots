@@ -25,6 +25,13 @@ test('stellar core: log-log slope of <r²> against N is one', () => {
   near(slope, 1, 0.02);
 });
 
+test('stellar core: scatterings to escape follow from <r²> = N l²', () => {
+  const l = 0.7;
+  const n = star.scatteringCount(14, l);
+  near(star.meanSquareDisplacement(Math.round(n), l, 8000, 3), 14 * 14, 0.04 * 14 * 14);
+  near(star.diffusionTime(14, l), (n * l) / constants.C, 1e-18);
+});
+
 test('stellar core: optical depth is large inside and falls monotonically to zero at the surface', () => {
   let last = Infinity;
   for (let f = 0; f <= 1.0001; f += 0.05) {
@@ -88,9 +95,18 @@ test('lens: numerically integrated null geodesics converge on 4GM/c²b', () => {
     const exact = lens.integrateNullDeflection(b);
     const weak = 2 / b;
     const second = weak * (1 + (15 * Math.PI) / (32 * b));
-    near(exact / second, 1, 6e-3, `b=${b} rs`);
+    near(exact / second, 1, 8 / (b * b) + 2e-6, `b=${b} rs`);
+    assert.ok(Math.abs(exact / weak - 1) > 1 / b, 'the second-order term is resolved');
   }
   assert.equal(lens.integrateNullDeflection(2.5), Infinity);
+});
+
+test('lens: the dark disc is the black-hole shadow, 1.3 times the square of the Einstein angle', () => {
+  const M = 4e6 * constants.M_SUN;
+  const D = 8000 * constants.PARSEC;
+  const critical = (3 * Math.sqrt(3) / 2) * lens.schwarzschildRadius(M);
+  near(lens.shadowAngle(M, D) / (critical / D), 1, 1e-12);
+  near(lens.shadowAngle(M, D) / lens.einsteinRadius(M, D, 1e9 * D) ** 2, 1.299, 1e-3);
 });
 
 test('lens: Einstein radius solves the lens equation for a perfectly aligned source', () => {
@@ -136,10 +152,13 @@ test('comet: a beta = 0 grain stays with the nucleus', () => {
 test('comet: beta = 1 cancels gravity and the grain leaves in a straight line', () => {
   assert.equal(comet.netAcceleration(constants.AU, 1), 0);
   const c = comet.cometState();
-  const back = comet.propagate(c, constants.GM_SUN, -10 * 86400, 400);
-  const now = comet.propagate(back, 0, 10 * 86400, 10);
-  near(now[2], back[2], 1e-6);
-  near(now[3], back[3], 1e-6);
+  const age = 10 * 86400;
+  const release = comet.propagate(c, constants.GM_SUN, -age, 400);
+  const grain = comet.grainPosition(1, age, c, 400);
+  const coast = [0, 1].map((k) => release[k] + release[k + 2] * age - c[k]);
+  grain.forEach((v, k) => near(v, coast[k], 10));
+  const bound = comet.grainPosition(0.9, age, c, 400);
+  assert.ok(Math.hypot(bound[0] - grain[0], bound[1] - grain[1]) > 1e8);
 });
 
 test('comet: at a given distance down-tail, heavier grains lag further behind the ion tail', () => {
@@ -169,10 +188,21 @@ test('comet: the dust tail curves and the grain size relation inverts', () => {
   near(comet.grainFromBeta(comet.betaFromGrain(0.7)), 0.7, 1e-12);
 });
 
+test('comet: beta follows from sunlight against gravity on a sphere', () => {
+  const luminosity = 3.828e26;
+  for (const [radius, density] of [[0.2, 3], [1, 3], [5, 1]]) {
+    const a = radius * 1e-6;
+    const push = (luminosity / (4 * Math.PI * constants.AU ** 2 * constants.C)) * Math.PI * a * a;
+    const pull = (4 / 3) * Math.PI * a ** 3 * density * 1000 * (constants.GM_SUN / constants.AU ** 2);
+    near(comet.betaFromGrain(radius, density) / (push / pull), 1, 0.012, `a=${radius}`);
+  }
+});
+
 test('atmosphere: Rayleigh scattering follows lambda^-4', () => {
   near(atmosphere.rayleighRatio(450, 650), 4.353, 0.001);
-  near(atmosphere.rayleighCrossSection(450) / atmosphere.rayleighCrossSection(650), 4.36, 0.02);
-  near(atmosphere.rayleighCrossSection(550) * 1e31, 4.5, 0.25);
+  near((atmosphere.airIndex(589.3) - 1) * 1e4, 2.77, 0.01);
+  near(atmosphere.rayleighCrossSection(450) / atmosphere.rayleighCrossSection(650), 4.49, 0.02);
+  near(atmosphere.rayleighCrossSection(550) * 1e31, 4.5, 0.12);
   const [r, , b] = atmosphere.ATMOSPHERE.rayleigh;
   near(b / r, (680 / 440) ** 4, 0.03);
 });
@@ -220,7 +250,14 @@ test('prism: refraction conserves n sin(theta) and the Fresnel terms conserve en
     near(Math.sin(i), 1.7847 * out[0], 1e-12);
     near(Math.hypot(...out), 1, 1e-12);
     const f = prism.fresnel(Math.cos(i), 1, 1.7847);
-    near(f.R + f.T, 1, 1e-12);
+    const cosT = Math.sqrt(1 - (Math.sin(i) / 1.7847) ** 2);
+    const power = (1.7847 * cosT) / Math.cos(i);
+    const ts = (2 * Math.cos(i)) / (Math.cos(i) + 1.7847 * cosT);
+    const tp = (2 * Math.cos(i)) / (1.7847 * Math.cos(i) + cosT);
+    near(f.Ts, power * ts * ts, 1e-12);
+    near(f.Tp, power * tp * tp, 1e-12);
+    near(f.Rs + f.Ts, 1, 1e-12);
+    near(f.Rp + f.Tp, 1, 1e-12);
   }
   near(prism.fresnel(1, 1, 1.5168).R, 0.04216, 1e-4);
   const brewster = Math.atan(1.5168);
@@ -267,6 +304,25 @@ test('prism: the traced ray reaches minimum deviation at the symmetric incidence
     if (r.transmitted && r.internalReflections === 0) best = Math.acos(prism.dot(r.dir, dir));
   }
   near(best, dMin, 1e-9);
+});
+
+test('prism: both faces together pass (Ts² + Tp²) / 2 at minimum deviation', () => {
+  const n = 1.8;
+  const dMin = prism.minimumDeviation(n, 60);
+  const iMin = (dMin + 60 * RAD) / 2;
+  const geo = prism.prismPlanes({ apexDeg: 60, side: 1, height: 1, bevel: 0.01 });
+  const face = geo.planes[0];
+  const mid = [(geo.points[0][0] + geo.points[1][0]) / 2, 0.5, (geo.points[0][1] + geo.points[1][1]) / 2];
+  const r = [1, -1].map((sign) => {
+    const dir = prism.add(prism.scale(face.n, -Math.cos(iMin)), prism.scale([-face.n[2], 0, face.n[0]], sign * Math.sin(iMin)));
+    return prism.tracePrism(prism.add(mid, prism.scale(dir, -2)), dir, geo.planes, n);
+  }).find((q) => q.transmitted && q.internalReflections === 0);
+  const cosT = Math.sqrt(1 - (Math.sin(iMin) / n) ** 2);
+  const Ts = 1 - ((Math.cos(iMin) - n * cosT) / (Math.cos(iMin) + n * cosT)) ** 2;
+  const Tp = 1 - ((cosT - n * Math.cos(iMin)) / (cosT + n * Math.cos(iMin))) ** 2;
+  near(r.throughput, (Ts * Ts + Tp * Tp) / 2, 1e-9);
+  near(r.unpolarisedThroughput, ((Ts + Tp) / 2) ** 2, 1e-9);
+  assert.ok(r.throughput > r.unpolarisedThroughput + 0.005, `${r.throughput} against ${r.unpolarisedThroughput}`);
 });
 
 test('prism: skew rays follow the effective index sqrt(n² - sin²e)/cos e and keep their elevation', () => {
@@ -316,7 +372,9 @@ test('colour: blackbodies land on the Planckian locus and the 32 samples recombi
   near(s[0], 0.3135, 0.002);
   near(s[1], 0.3237, 0.002);
   const white = prism.whiteFromSamples(spectrum.spectralSamples(32));
-  assert.ok(Math.max(...white) / Math.min(...white) < 1.35, `white ${white}`);
+  const flat = spectrum.xyzToLinearSrgb([1, 1, 1]);
+  const scaled = (c) => c.map((v) => v / c[1]);
+  scaled(white).forEach((v, k) => near(v, scaled(flat)[k], 0.02, `channel ${k}`));
 });
 
 test('colour: spectral hues run violet to red', () => {

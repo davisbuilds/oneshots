@@ -8,6 +8,8 @@ const outFile = path.join(root, 'dist/cartography.js');
 
 const ids = new Map();
 const chunks = [];
+const wanted = [];
+const offered = new Map();
 const idFor = (file) => path.relative(root, file);
 
 function visit(file) {
@@ -23,7 +25,10 @@ function visit(file) {
     return `__req(${JSON.stringify(idFor(f))})`;
   };
   src = src.replace(/^import\s+\*\s+as\s+(\w+)\s+from\s+'(\.[^']+)';?$/gm, (_, n, s) => `const ${n} = ${need(s)};`);
-  src = src.replace(/^import\s+\{([^}]*)\}\s+from\s+'(\.[^']+)';?$/gm, (_, l, s) => `const {${l.replace(/\s+as\s+/g, ': ')}} = ${need(s)};`);
+  src = src.replace(/^import\s+\{([^}]*)\}\s+from\s+'(\.[^']+)';?$/gm, (_, l, s) => {
+    for (const n of l.split(',').map((v) => v.trim().split(/\s+as\s+/)[0]).filter(Boolean)) wanted.push([idFor(file), idFor(resolve(s)), n]);
+    return `const {${l.replace(/\s+as\s+/g, ': ')}} = ${need(s)};`;
+  });
   src = src.replace(/^import\s+'(\.[^']+)';?$/gm, (_, s) => `${need(s)};`);
   src = src.replace(/^export\s+\*\s+as\s+(\w+)\s+from\s+'(\.[^']+)';?$/gm, (_, n, s) => {
     exported.push([n, n]);
@@ -42,12 +47,15 @@ function visit(file) {
   });
   const stray = /^(import|export)\b.*$/m.exec(src);
   if (stray) throw new Error(`${idFor(file)}: unsupported module syntax: ${stray[0]}`);
+  offered.set(idFor(file), new Set(exported.map(([n]) => n)));
   for (const d of deps) visit(d);
   const getters = exported.map(([n, l]) => `get ${n}() { return ${l}; }`).join(', ');
   chunks.push(`__def(${JSON.stringify(idFor(file))}, (__exp) => {\nObject.defineProperties(__exp, Object.getOwnPropertyDescriptors({ ${getters} }));\n${src.trim()}\n});`);
 }
 
 visit(entry);
+const missing = wanted.filter(([, from, name]) => !offered.get(from)?.has(name));
+if (missing.length) throw new Error(missing.map(([by, from, name]) => `${by} imports ${name}, which ${from} does not export`).join('\n'));
 const bundle = `(() => {
 'use strict';
 const __defs = new Map();

@@ -14,6 +14,7 @@ export const SLIT = 0.7;
 export const NOTE = { x: 25.5, z: -0.6, yaw: -2.2 * RAD, halfW: 15, halfD: 10.5 };
 export const FAN = 24;
 export const PHOTON_NM = 500.7;
+export const LOUVRE = { pitch: 2.9, side: 3, end: 4 };
 const PHOTON_RIDE = 0.52;
 const PAGE_Y = 0.39;
 const DESIGN_YAW = 31.6;
@@ -22,6 +23,24 @@ export function sunVector(azDeg, elDeg) {
   const a = azDeg * RAD;
   const e = elDeg * RAD;
   return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)];
+}
+
+const ramp = (a, b, x) => {
+  const f = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return f * f * (3 - 2 * f);
+};
+
+export function shutterOpen(x, y, slitX) {
+  const over = ramp(SHUTTER_TOP - 0.6, SHUTTER_TOP + 0.6, y);
+  const slit = 1 - ramp(SLIT * 0.8, SLIT * 1.5, Math.abs(x - slitX));
+  const [a, b] = x < slitX ? [OPENING.x0 - 3, slitX - SLIT] : [slitX + SLIT, OPENING.x1 + 3];
+  const leaf = (b - a) / 2;
+  const across = (((x - a) / leaf) % 1 + 1) % 1;
+  const side = Math.min(across, 1 - across) * leaf;
+  const end = Math.min(y - OPENING.y0, SHUTTER_TOP - y);
+  const v = ((y / LOUVRE.pitch) % 1 + 1) % 1;
+  const gap = ramp(0.74, 0.88, v) * (1 - ramp(0.985, 1, v)) * ramp(LOUVRE.side, LOUVRE.side + 0.3, side) * ramp(LOUVRE.end, LOUVRE.end + 0.3, end);
+  return Math.max(over, slit, gap);
 }
 
 const cache = new Map();

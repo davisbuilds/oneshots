@@ -15,7 +15,12 @@ export const ATMOSPHERE = {
 
 export const rayleighRatio = (a, b) => (b / a) ** 4;
 
-export function rayleighCrossSection(nm, n = 1.000278, numberDensity = 2.5469e25, king = 1.05) {
+export function airIndex(nm) {
+  const s2 = (1000 / nm) ** 2;
+  return 1 + 1e-8 * (8060.51 + 2480990 / (132.274 - s2) + 17455.7 / (39.32957 - s2));
+}
+
+export function rayleighCrossSection(nm, n = airIndex(nm), numberDensity = 2.5469e25, king = 1.05) {
   const l = nm * 1e-9;
   return ((24 * Math.PI ** 3 * (n * n - 1) ** 2) / (l ** 4 * numberDensity ** 2 * (n * n + 2) ** 2)) * king;
 }

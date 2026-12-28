@@ -509,7 +509,7 @@ vec3 surface(vec3 ro, vec3 rd, Hit h, bool detail) {
     n = normalize(n + vec3(fib * 0.030 + fib2 * 0.030 * fd, 0.0, fib2 * 0.030 * fd));
     ks = 0.012;
     rough = 0.4;
-    spectral = caustic(p.xz) * clamp(1.0 + (n.x - h.n.x) * -6.0, 0.6, 1.5) + uAmb * PI * vec3(0.74, 0.62, 0.47);
+    spectral = caustic(p.xz) * clamp(1.0 + (n.x - h.n.x) * -6.0, 0.6, 1.5) + uAmb * PI * vec3(1.30, 1.06, 0.76);
   } else if (h.id == 3) {
     float leaf = 0.5 + 0.5 * sin(h.q.y * 150.0 + n3(vec3(h.q.xz * 0.05, h.q.y)).r * 8.0);
     alb = vec3(0.80, 0.72, 0.58) * mix(0.72, 1.0, mix(0.6, leaf, smoothstep(0.05, 0.01, foot)));
@@ -651,7 +651,7 @@ void main() {
   vec3 ro = uCam;
   if (uLens.x > 0.0) {
     float a = TAU * dither();
-    float r = sqrt(fract(ign(floor(gl_FragCoord.yx) + 17.0) + uSeed * 0.75487766)) * uLens.x;
+    float r = sqrt(fract(pixelStart(1) + uSeed * 0.75487766)) * uLens.x;
     vec3 fp = ro + rd * (uFocus / dot(rd, uF));
     ro += (uR * cos(a) + uU * sin(a)) * r;
     rd = normalize(fp - ro);

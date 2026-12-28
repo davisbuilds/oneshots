@@ -97,7 +97,7 @@ vec3 surfaceColor(float heat, float mu) {
   vec3 blue = vec3(1.55, 1.95, 3.0) * (0.45 + 0.95 * heat * heat);
   vec3 white = vec3(3.0, 2.75, 2.45) * (0.45 + 0.95 * heat * heat);
   vec3 c = uGold > 0.5 ? mix(white, gold, uGold * 2.0 - 1.0) : mix(blue, white, uGold * 2.0);
-  return c * mix(limb, vec3(dot(limb, vec3(0.33))), 1.0 - uGold);
+  return c * mix(limb, vec3(0.62, 0.66, 0.74) * (1.0 - 0.80 * q * q) + 0.38 * (1.0 - q) * vec3(1.0), 1.0 - uGold);
 }
 
 void main() {
@@ -201,7 +201,7 @@ void main() {
     float alt = max(hb, 0.0);
     float glow = 0.0;
     vec3 prom = vec3(0.0);
-    float ahead = smoothstep(0.0, -4.0, bq);
+    float ahead = smoothstep(0.0, -max(4.0, 0.92 * sqrt(max(0.0, c0))), bq);
     if (dist < R * 30.0) {
       float f1 = n3(lp * 2.4 + vec3(0.0, alt * 0.012 - uTime * 0.005, 0.0)).a;
       float f2 = n3(lp * 9.0 + vec3(alt * 0.03, -uTime * 0.012, 0.1)).r;
@@ -239,7 +239,7 @@ void main() {
       if (t > tMax) break;
       vec3 p = ro + rd * t;
       vec2 e = plasma(p);
-      float sigma = e.x * 0.085 * uDensity * mix(0.10, 1.0, smoothstep(shell + 0.3, shell + 4.5, t));
+      float sigma = e.x * 0.085 * uDensity * mix(0.10, 1.0, smoothstep(shell + 0.3, shell + 4.5, t)) * (1.0 - 0.94 * skin * smoothstep(8.0, 40.0, t));
       vec3 src = plasmaRamp(e.y) * (0.045 + 4.5 * pow(e.y, 3.7));
       if (uTrailCount > 0) {
         vec3 d = p - uTrail[0].xyz;

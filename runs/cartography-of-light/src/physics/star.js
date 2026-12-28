@@ -29,7 +29,7 @@ export function meanSquareDisplacement(steps, meanFreePath, walkers, seed = 7, e
   return sum / walkers;
 }
 
-export const scatteringCount = (radius, meanFreePath) => 3 * (radius / meanFreePath) ** 2;
+export const scatteringCount = (radius, meanFreePath) => (radius / meanFreePath) ** 2;
 export const diffusionTime = (radius, meanFreePath) => (scatteringCount(radius, meanFreePath) * meanFreePath) / C;
 
 export function eddingtonLimbDarkening(mu) {

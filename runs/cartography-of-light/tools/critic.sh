@@ -4,7 +4,7 @@ round="$1"
 here="$(cd "$(dirname "$0")/.." && pwd)"
 room="$(mktemp -d)"
 trap 'rm -rf "$room"' EXIT
-cp "$here"/output/critique/"$round"/* "$room"/
+cp -R "$here/output/critique/$round/." "$room/"
 cd "$room"
 claude -p --model claude-opus-5-6 --effort high --restricted --strict-mcp-config --tools Read --no-session-persistence --output-format json \
   < "$here/process/critique/$round-prompt.md" > "$here/output/critique/$round.json"

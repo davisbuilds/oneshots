@@ -22,6 +22,7 @@ uniform vec2 uTan;
 uniform vec2 uJit;
 uniform float uPix;
 uniform float uSeed;
+uniform float uFine;
 uniform float uTime;
 vec3 rayDir() {
   vec2 p = vNdc + uJit;
@@ -33,7 +34,19 @@ float glare(vec2 q, float reach) {
   float w = uPix * 0.95;
   return exp(-a.x / reach) * exp(-a.y / w) + exp(-a.y / reach) * exp(-a.x / w);
 }
-float dither() { return fract(ign(floor(gl_FragCoord.xy)) + uSeed * 0.61803398875); }
+float speck(ivec2 p) {
+  uint h = uint(p.x) * 374761393u + uint(p.y) * 668265263u;
+  h = (h ^ (h >> 13u)) * 1274126177u;
+  return float((h ^ (h >> 16u)) & 0xffffffu) / 16777216.0;
+}
+float fineGrain(ivec2 p) {
+  return speck(p) - 0.25 * (speck(p + ivec2(1, 0)) + speck(p - ivec2(1, 0)) + speck(p + ivec2(0, 1)) + speck(p - ivec2(0, 1)));
+}
+float pixelStart(int k) {
+  ivec2 p = ivec2(gl_FragCoord.xy) + 1 + 911 * k;
+  return uFine > 0.5 ? fineGrain(p) : ign(vec2(k == 0 ? p : p.yx) - 1.0);
+}
+float dither() { return fract(pixelStart(0) + uSeed * 0.61803398875); }
 `;
 
 export const HASH = `

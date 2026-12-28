@@ -80,7 +80,7 @@ vec3 galaxy(vec3 d, vec4 g, vec4 s, float foot) {
   float ell = length(q * vec2(1.0, 1.25));
   float bulge = exp(-pow(length(q * vec2(1.0, 1.0 / mix(1.0, s.y, 0.55))) * 9.0, 0.62)) * 3.4;
   vec3 gold = vec3(1.0, 0.66, 0.34);
-  if (s.z < 0.5) return gold * (exp(-pow(ell * 6.0, 0.55)) * 4.2) * s.w;
+  if (s.z < 0.5) return gold * (exp(-pow(ell * 6.0, 0.55)) * 4.2) * smoothstep(3.8, 1.6, ell) * s.w;
   vec2 k = q / vec2(1.0, s.y);
   float r = length(k);
   float ph = atan(k.y, k.x);
@@ -231,7 +231,7 @@ export function makeGalaxies(sourceDir) {
   };
   near(0.235, 0.050, 0.030, 0.6, 0.55, 1, 1.25);
   near(-0.300, 0.115, 0.040, 2.2, 0.42, 1, 0.95);
-  near(0.420, -0.130, 0.055, 1.1, 0.70, 1, 0.85);
+  near(0.430, 0.150, 0.046, 1.1, 0.70, 1, 0.85);
   near(-0.160, -0.180, 0.020, 0.2, 0.80, 0, 0.90);
   near(0.090, 0.200, 0.016, 2.9, 0.60, 0, 0.90);
   near(-0.560, -0.070, 0.050, 0.9, 0.30, 1, 0.80);
