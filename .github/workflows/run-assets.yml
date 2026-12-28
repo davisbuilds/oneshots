@@ -73,7 +73,7 @@ jobs:
           fi
 
       - name: Provision locked upstream Chromium for browser renders
-        if: contains(fromJSON('["antikythera-engine", "gate-to-game", "geodesic-claude", "luminal", "threshold", "threshold-claude", "tideline"]'), inputs.run)
+        if: contains(fromJSON('["antikythera-engine", "gate-to-game", "geodesic-claude", "geodesic-gemini", "luminal", "threshold", "threshold-claude", "tideline"]'), inputs.run)
         run: |
           corepack enable
           pnpm install --frozen-lockfile --ignore-scripts
@@ -81,7 +81,7 @@ jobs:
           bash scripts/install-ci-chrome.sh
 
       - name: Install FFmpeg for video renders
-        if: contains(fromJSON('["geodesic-claude", "threshold"]'), inputs.run)
+        if: contains(fromJSON('["geodesic-claude", "geodesic-gemini", "threshold"]'), inputs.run)
         run: sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Build

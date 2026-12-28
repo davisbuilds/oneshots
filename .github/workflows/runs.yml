@@ -88,3 +88,9 @@ jobs:
         run: |
           node tools/build.mjs --check
           node --test tests/*.test.js
+
+      - name: Test Gemini Geodesic's Kerr physics, timeline and bundle
+        working-directory: runs/geodesic-gemini
+        run: |
+          python3 tools/build.py --check
+          node --test tests/*.test.mjs
