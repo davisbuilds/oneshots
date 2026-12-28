@@ -82,3 +82,9 @@ jobs:
 
       - name: Test THRESHOLD's traversal, world graph and streaming
         run: node --test runs/threshold/tests/*.test.mjs
+
+      - name: Test Claude Geodesic's Kerr physics, timeline and bundle
+        working-directory: runs/geodesic-claude
+        run: |
+          node tools/build.mjs --check
+          node --test tests/*.test.js

@@ -1,0 +1,11 @@
+{
+  "name": "geodesic",
+  "private": true,
+  "type": "module",
+  "description": "GEODESIC: a film and observatory rendered by integrating Kerr null geodesics",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test tests/*.test.js",
+    "verify": "node tools/build.mjs --check && node --test tests/*.test.js && node tools/verify.mjs"
+  }
+}
