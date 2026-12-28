@@ -198,6 +198,30 @@ async function verifyBrowser() {
       assert.ok(Math.abs(gain - base) < 1e-6, `diskGain ${gain}, expected ${base}`);
     });
 
+    await check('paused explore view invalidates its still cache while exposure adapts', async () => {
+      const { invalidated, stoppedAfterSettle } = await page.evaluate(() => {
+        const o = window.geodesic.observatory;
+        o.flow = false;
+        o.travel = null;
+        o.velocity = { azimuth: 0, theta: 0, zoom: 0, yaw: 0, pitch: 0 };
+        const shot = { ...o.free };
+        o.render(shot, 16);
+        o.render(shot, 16);
+        const before = o.still.count;
+        shot.exposure = Math.min(1.2, shot.exposure * 1.5);
+        o.render(shot, 16);
+        const after = o.still.count;
+        o.still.count = 48;
+        const expBefore = o.free.exposure;
+        o.engine.meter.serial += 1;
+        o.engine.meter.value = 0.01;
+        o.expose(0.1);
+        return { invalidated: before > 0 && after === 0, stoppedAfterSettle: o.free.exposure === expBefore };
+      });
+      assert.equal(invalidated, true, 'changing exposure did not invalidate paused still cache');
+      assert.equal(stoppedAfterSettle, true, 'expose() kept mutating exposure after still settled');
+    });
+
     await check('disk, quality and motion controls reach the engine', async () => {
       await unfold('disk');
       for (const [id, key, value] of [['temperature', 'diskTemperature', 4200], ['turbulence', 'diskTurbulence', 0.2]]) {
