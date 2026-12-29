@@ -1,0 +1,39 @@
+# Run manifest — see RUNS.md at the repository root for the field reference.
+schema = 1
+slug = "cartography-of-light"
+title = "Cartography of Light"
+summary = "A 104-second film and a playable observatory that follow one photon from a star's core through a nebula, around a gravitational lens, past a comet and through Earth's air to a prism and an open notebook, drawn by one real-time WebGL 2 engine with a synthesized score."
+date = 2026-12-28
+kind = "long-horizon"
+medium = ["web", "webgl", "3d", "physics", "optics", "film", "audio", "procedural", "interactive"]
+hero = "preview/hero.webp"
+entry = "index.html"
+curator_note = ""
+
+[agent]
+model = "Claude Opus 5.6"
+model_id = "claude-opus-5-6"
+harness = "Claude Code (desktop app)"
+reasoning = "xhigh"
+
+[run]
+brief = "brief.md"
+human_turns = 2                   # the brief, and one message during the work (both in brief.md)
+wall_clock_minutes = 1419         # 11:21 EST on 28 Dec to 11:00 on 29 Dec, including a two-hour pause and a night with the laptop asleep; about 240 min of work
+log = "process/PROGRESS.md"
+snapshots = "process/snapshots"
+
+[build]
+# The film is captured from the page in headless Chrome and needs a real GPU,
+# so its assets are uploaded by hand.
+command = "(cd ../.. && pnpm install --frozen-lockfile) && node tools/build.mjs && node tools/film.mjs"
+verify = "node --test tests/*.test.mjs && node tools/verify.mjs && node tools/check_film.mjs"
+timeout_minutes = 120
+
+[[assets]]
+file = "cartography_of_light.mp4"
+description = "The film: 104 s, 1920 x 804, 30 fps, H.264 with AAC stereo"
+
+[[assets]]
+file = "cartography_of_light_score.wav"
+description = "The score as synthesized: 104 s, 48 kHz, 24-bit stereo WAV"

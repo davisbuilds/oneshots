@@ -126,7 +126,7 @@ What it found, and what changed (`snapshots/05-round3-before-*`, `snapshots/06-r
 | The notebook route lands the photon before it reaches the air | Redrawn: core, nebula, lens, comet, air, prism, landing point |
 | The photon shows through solid shutters | It and its trail are visible only through the slats, the slit and the open window above |
 | The turn from lens to comet passes through nothing (5 of 10) | The comet and its tails enter about a second earlier |
-| Star is a flat white disc at 15.7 to 16.4 s | Limb darkening, and a lower exposure until it becomes a point |
+| Star is a flat white disc at 15.7 to 16.4 s | Slightly stronger limb darkening and a visible edge. It is still close to white, as a hot star would be |
 | Corona with an abrupt upper edge and bands | The volume march is spread along the ray's path through the shell |
 | Woven pattern in smooth plasma | Accumulated frames use an irregular pixel offset in place of the ordered one |
 | Stippled edges on the prism | 40 sub-frames at the desk, up from 16. Softer, still faintly visible when enlarged |
@@ -161,3 +161,19 @@ Found while fixing, not by the critic:
 
 No critic has seen the version that follows these changes. It was checked by me, by the tests
 and by the tools.
+
+## 2026-12-28 16:42 to 2026-12-29 10:41 EST: final render
+
+- 3,120 frames from the commit "Act on critique round 3". The laptop was closed at about 16:52 and slept on
+  battery until 10:25, waking for a few seconds at a time, so the 18 hours on the clock say
+  nothing about speed. `caffeinate -i` does not stop that kind of sleep.
+- Because the film was put together across those sleeps, six frames from the affected part
+  (82.4 to 82.6 s) were rendered again with the same tool. They match at 49 dB, which is
+  compression noise.
+- `tools/check_film.mjs` 24 of 24, `tools/verify.mjs` 44 of 44, tests 51 of 51.
+
+## 2026-12-29 10:43 EST: frame times
+
+`tools/measure.mjs` reported 33.3 ms at every point, with 8 to 20 ms of GPU work. A blank page
+ran at 33.2 ms as well: the Mac was on battery at 15% and held everything to 30 fps. The
+README gives these numbers with that caveat, beside the ones taken before round 3.
