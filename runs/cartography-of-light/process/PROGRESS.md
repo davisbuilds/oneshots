@@ -98,3 +98,66 @@ The full film was then rendered: 3,120 frames in 46.9 minutes. On this version
 `tools/check_film.mjs` passes 24 of 24, `tools/verify.mjs` 44 of 44 and the tests 45 of 45.
 
 Still open: critique round 3, final performance measurements, previews, README and pull request.
+
+## 2026-12-28 16:23 to 16:31 EST: critique round 3
+
+- Same model, effort, flags and CLI (2.1.358) as before. Started 16:23:43, 428 s, 296 turns.
+- For the first time it saw a finished film and the code behind it: two contact sheets (one
+  frame every two seconds), five ten-frame strips, 14 native frames, two interface
+  screenshots, `src/physics/`, both test files, `photon.js`, `director.js`, a draft of the
+  README and the verification log.
+- The critic can only read files, not list a folder. It guessed the names of the native
+  frames and opened 9 of the 14.
+- Prompt: `critique/round3-prompt.md`. Full reply: `critique/round3-response.md`.
+- Transition scores: 7, 7, 5, 7, 8. Verdict: strong pictures, mostly right optics, and a
+  README that claimed more than the code and tests supported.
+
+What it found, and what changed (`snapshots/05-round3-before-*`, `snapshots/06-round3-after-*`):
+
+| Finding | Change |
+| --- | --- |
+| The scale readout is a hand-drawn curve, up to 60 times off | Removed. Each world declares its unit in metres, and the readout is the camera's own distance to its subject. The label now says "Camera distance". A test compares the two at two zoom levels |
+| Scattering count 3 to 6 times too high | N = (R/ℓ)², with a test |
+| The dark disc in the lens scales wrongly with mass | It is the black-hole shadow, computed from the mass, with a test |
+| The ray seen from the side bends 12.9°, the ring says 8.6° | Impact parameter corrected. A test holds the two together |
+| Solar mass off by 0.026% | Corrected |
+| Tests that cannot fail (Fresnel energy, β = 1, grain size, polarisation, near-white), or that hide an error (geodesic tolerance, constant index of air) | Rewritten against independent values. They failed first where the code was wrong |
+| Photon and camera tests cover only parts of the film | Photon jumps are checked on every frame, its place in the picture from 1 s to the glass, and the camera for swing, roll and jerk |
+| The notebook route lands the photon before it reaches the air | Redrawn: core, nebula, lens, comet, air, prism, landing point |
+| The photon shows through solid shutters | It and its trail are visible only through the slats, the slit and the open window above |
+| The turn from lens to comet passes through nothing (5 of 10) | The comet and its tails enter about a second earlier |
+| Star is a flat white disc at 15.7 to 16.4 s | Limb darkening, and a lower exposure until it becomes a point |
+| Corona with an abrupt upper edge and bands | The volume march is spread along the ray's path through the shell |
+| Woven pattern in smooth plasma | Accumulated frames use an irregular pixel offset in place of the ordered one |
+| Stippled edges on the prism | 40 sub-frames at the desk, up from 16. Softer, still faintly visible when enlarged |
+| Comet nucleus lost in haze at 63 to 67 s | The coma thins earlier as the camera gets close |
+| Photon lost on the bright ring at 41 to 43 s | Brighter there |
+| Landing underplayed, page a dull grey | Brighter landing, lighter and warmer page |
+| Captions III and VI collide with a galaxy and with the prism | Galaxy and caption times moved |
+| Elliptical galaxy with a cut edge | Fades out |
+| Closing line | "One photon, from 10⁻² metres to 10²⁰ and home" |
+| README: critic's inputs misstated, licences missing | Both sections rewritten |
+
+Declined, with reasons:
+
+- **Curl and kink in the ring at 42.4 s.** These are images made by the small masses beside
+  the main one, and they are what the lens equation gives.
+- **Sun slightly square at 73.4 s.** Measured: the radius of its glow varies by at most
+  2.4% with angle. The four spikes that join it give the impression.
+- **Sun's spikes switch on near 67 s.** They grow over about 0.6 s as the Sun clears the coma.
+- **Left panel over the prism at 97 s.** `H` hides the panels, and the other panel shows the
+  traced prism in plan.
+- **Trim 69 to 77 s, vary the photon's place from 55 to 83 s.** Taste. The hold over the
+  limb is the film's one long breath before the descent.
+- **Granule style, smooth cloud at lower right, crumbly fragments.** The last is listed under
+  Limitations. The others are style.
+
+Found while fixing, not by the critic:
+
+- The soft shadow behind titles stayed after the letters had faded. It now fades with them.
+- Moving one function broke the live page while the tests and still frames all passed,
+  because the bundler let a missing export through. `tools/verify.mjs` caught it, and
+  `tools/build.mjs` now refuses to build when an import does not exist.
+
+No critic has seen the version that follows these changes. It was checked by me, by the tests
+and by the tools.
