@@ -21,7 +21,7 @@ GPU and every sound is synthesized in code.
 | :--- | :--- |
 | **Model** | Claude Opus 5.6 (`claude-opus-5-6`), xhigh effort, Claude Code desktop app |
 | **Brief** | [`brief.md`](brief.md), 2 human turns |
-| **Wall clock** | 11:21 EST on 28 December to 11:00 on 29 December 2026, about 4 hours of it work. The rest was a two-hour pause and a night with the laptop asleep |
+| **Wall clock** | 23 h 57 min: 11:21 EST on 28 December to 11:17 on 29 December 2026. About 3 h 22 min of it was active work. The rest was unattended rendering, a two-hour pause and a night with the laptop asleep |
 | **Full-size outputs** | release `run-cartography-of-light` |
 | **Process** | [`process/PROGRESS.md`](process/PROGRESS.md), [critiques](process/critique/), [snapshots](process/snapshots/) |
 
@@ -225,21 +225,18 @@ author and the tests, not by another critic.
 
 ## Performance
 
-Measured with [`tools/measure.mjs`](tools/measure.mjs) while the page played, at 24 points
-of the film. Machine: MacBook Pro with Apple M5 Pro (15 CPU cores, 16 GPU cores, 24 GB),
-macOS 27.2.1, Chrome 159, a 1440 × 900 window.
+Measured on the final build with [`tools/measure.mjs`](tools/measure.mjs) while the page
+played, at 24 points of the film. Machine: MacBook Pro with Apple M5 Pro (15 CPU cores,
+16 GPU cores, 24 GB) on mains power, macOS 27.2.1, Chrome 159, a 1440 × 900 window.
 
-| Build and power | Screen | Frame interval, mean | 95th percentile | GPU time per frame | Internal resolution |
-| --- | --- | --- | --- | --- | --- |
-| Final, battery at 15% | pixel ratio 1 | 33.3 to 33.6 ms | 34.7 to 38.7 ms | 8.2 to 15.2 ms | 50 to 100% |
-| Final, battery at 15% | pixel ratio 2 | 33.3 to 33.7 ms | 34.4 to 36.8 ms | 8.7 to 20.4 ms | 40 to 100% |
-| Before the round 3 changes | pixel ratio 1 | 16.7 to 16.8 ms | 17.0 to 18.3 ms | not recorded | 40 to 100% |
+| Screen | Frame interval, mean | 95th percentile | GPU time per frame | Internal resolution |
+| --- | --- | --- | --- | --- |
+| Pixel ratio 1 | 16.6 to 16.9 ms | 17.5 to 18.2 ms | 6.2 to 13.2 ms | 50 to 100% |
+| Pixel ratio 2 | 16.6 to 16.8 ms | 17.2 to 18.4 ms | 8.1 to 14.6 ms | 25 to 100% |
 
-**60 fps has not been confirmed on the final build.** During the final measurement the Mac
-held every page to 30 fps, a blank one included, so those intervals show the cap and not the
-engine. The GPU times show what the engine needs. At pixel ratio 1 they stay under the
-16.7 ms that 60 fps allows. At pixel ratio 2 the nebula near 26 s (20.4 ms) and the comet's
-nucleus near 63 s (16.9 ms) go over it at the lowest internal resolution.
+That is 60 fps in every phase, on this machine. The page holds it by lowering its internal
+resolution, most of all in the nebula and near the comet's nucleus on a dense screen. On a
+nearly empty battery the same Mac held every page to 30 fps, a blank one included.
 
 Rendering the film took 46.9 minutes in an uninterrupted run before round 3. The final
 render uses more sub-frames, and its duration is unknown because the laptop slept

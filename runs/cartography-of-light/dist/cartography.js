@@ -6735,6 +6735,7 @@ const { track } = __req("src/timeline.js");
 
 const COST = track([[0, 14], [10, 14], [13, 17], [17, 20], [18.5, 49], [31, 49], [33, 42], [36, 16], [49.5, 16], [50.5, 4], [55, 8], [60, 12], [64, 14], [67, 10], [69, 4], [77, 6], [79, 20], [82, 30], [86, 38], [88, 34], [89.4, 8], [104, 6]]);
 const WEIGHT = { low: 0.6, medium: 0.8, high: 1 };
+const FEWEST_PIXELS = 0.21e6;
 
 class Pacer {
   constructor(engine, quality) {
@@ -6798,7 +6799,8 @@ class Pacer {
     if (room / WEIGHT.medium < 0.28) tier = 'low';
     else if (room / WEIGHT.high > 1.05) tier = 'high';
     const area = room / WEIGHT[tier];
-    const scale = clamp(Math.sqrt(Math.min(1, area)), 0.4, 1);
+    const floor = clamp(Math.sqrt(FEWEST_PIXELS / pixels), 0.2, 0.4);
+    const scale = clamp(Math.sqrt(Math.min(1, area)), floor, 1);
     const step = Math.round(scale * 20) / 20;
     if (now - this.changed > 350 && (Math.abs(step - this.scale) > 0.055 || tier !== this.tier || (step === 1 && this.scale < 1))) {
       this.scale = step;

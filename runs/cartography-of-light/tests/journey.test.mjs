@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { Pacer } from '../src/ui/pacer.js';
 import assert from 'node:assert/strict';
 import '../vendor/three.global.js';
 
@@ -229,4 +230,16 @@ test('Sun, comet and Earth share the frame on the way to the limb', () => {
     if (inside(s, s.sky.sun.dir) && inside(s, s.comet.cam.map((v) => -v)) && inside(s, earth)) shared += 0.1;
   }
   assert.ok(shared > 0.8, `${shared.toFixed(1)} s`);
+});
+
+test('live view: a dense screen may drop to as few real pixels as a normal one', () => {
+  const engine = { renderer: { getContext: () => ({ getExtension: () => null }) } };
+  const fewest = (pixels) => {
+    const pacer = new Pacer(engine, {});
+    pacer.k = 100;
+    return pacer.plan(26, pixels, 1e4).scale ** 2 * pixels;
+  };
+  const normal = fewest(1440 * 900);
+  const dense = fewest(3.7e6);
+  assert.ok(dense < normal * 1.25, `${Math.round(dense)} against ${Math.round(normal)} pixels`);
 });

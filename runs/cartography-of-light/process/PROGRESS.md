@@ -184,3 +184,21 @@ An automated review found that resizing the window, or going full screen, while 
 held left the old picture stretched over the new shape. The held frame now refits and starts
 refining again. `tools/verify.mjs` has a check for it that failed before the fix, which makes
 45. The film does not use this code.
+
+## 2026-12-29 11:08 to 11:17 EST: frame times on mains power
+
+With the laptop plugged in the 30 fps cap was gone. At pixel ratio 1 the page ran at 60 fps
+everywhere. At pixel ratio 2 the nebula did not: 22 ms on average, with a 90 ms stall every
+quarter of a second, in five runs out of five.
+
+- Cause: the lowest internal resolution was 40% of the screen, which on a dense screen is
+  three times as many pixels as on a normal one. The GPU fell behind, and the probe that reads
+  the optical depth back four times a second had to wait for it.
+- Fix: the floor is now the same number of real pixels on both. A test covers it and fails on
+  the old code. That makes 52 tests.
+- After: 16.6 to 16.9 ms on average at both pixel ratios, 95th percentile at most 18.4 ms.
+
+The film does not use this code.
+
+Clock time, from the session's own timestamps: 1437 minutes in all, 202 of them active
+(gaps over ten minutes left out).

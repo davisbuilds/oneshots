@@ -19,7 +19,7 @@ reasoning = "xhigh"
 [run]
 brief = "brief.md"
 human_turns = 2                   # the brief, and one message during the work (both in brief.md)
-wall_clock_minutes = 1419         # 11:21 EST on 28 Dec to 11:00 on 29 Dec, including a two-hour pause and a night with the laptop asleep; about 240 min of work
+wall_clock_minutes = 1437         # 11:21 EST on 28 Dec to 11:17 on 29 Dec; about 202 min of active work, the rest unattended rendering, a two-hour pause and a night with the laptop asleep
 log = "process/PROGRESS.md"
 snapshots = "process/snapshots"
 
