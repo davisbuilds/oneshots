@@ -133,6 +133,19 @@ try {
     check(`glass ${glass}`, shown === glass && apart(picture, await grab()) > 0.2);
   }
 
+  await settle(42);
+  await page.waitForFunction(() => CARTOGRAPHY.engine.count >= 64, null, { timeout: 60000 });
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.waitForTimeout(900);
+  const refit = await page.evaluate(() => {
+    const { engine } = CARTOGRAPHY;
+    const view = document.getElementById('view');
+    return { size: [view.width, view.height], aspect: engine.state.tan[0] / engine.state.tan[1], count: engine.count };
+  });
+  check('a held frame redraws when the window changes shape', refit.size[0] === 900 && refit.size[1] === 900 && Math.abs(refit.aspect - 1) < 0.01 && refit.count > 0, `${refit.size.join('x')}, aspect ${refit.aspect.toFixed(2)}`);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.waitForTimeout(600);
+
   await page.evaluate(() => { CARTOGRAPHY.seek(80); CARTOGRAPHY.toggleSound(); });
   await page.waitForFunction(() => CARTOGRAPHY.player.state === 'ready', null, { timeout: 120000 });
   await page.waitForTimeout(1500);

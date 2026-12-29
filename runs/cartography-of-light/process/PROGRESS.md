@@ -177,3 +177,10 @@ and by the tools.
 `tools/measure.mjs` reported 33.3 ms at every point, with 8 to 20 ms of GPU work. A blank page
 ran at 33.2 ms as well: the Mac was on battery at 15% and held everything to 30 fps. The
 README gives these numbers with that caveat, beside the ones taken before round 3.
+
+## 2026-12-29: code review on the pull request
+
+An automated review found that resizing the window, or going full screen, while a frame was
+held left the old picture stretched over the new shape. The held frame now refits and starts
+refining again. `tools/verify.mjs` has a check for it that failed before the fix, which makes
+45. The film does not use this code.

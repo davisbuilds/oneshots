@@ -182,9 +182,9 @@ function observatory(engine, titles) {
       if (!boost) {
         boost = true;
         engine.quality = QUALITY.high;
-        engine.resize(w, h, 1);
         engine.count = 0;
       }
+      engine.resize(w, h, 1);
       if (engine.count < 64) engine.render(t, { samples: 1, progressive: true, shutter: false });
     } else {
       boost = false;
