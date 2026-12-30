@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cartography of Light</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Follow one photon from a stellar core to a prism on a desk.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="titles" aria-hidden="true"></div>
+<div id="hud"></div>
+<main id="intro">
+  <h1>Cartography of Light</h1>
+  <p>One photon leaves the core of a star, crosses a nebula, bends past a dark mass, lights a comet, falls through the air and ends in a prism on a desk.</p>
+  <div class="actions">
+    <button id="begin">Begin with sound</button>
+    <button id="silent">Begin in silence</button>
+  </div>
+  <p id="status"></p>
+</main>
+<script src="vendor/three.global.js"></script>
+<script src="dist/cartography.js"></script>
+</body>
+</html>
