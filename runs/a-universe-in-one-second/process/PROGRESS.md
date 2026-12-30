@@ -2,6 +2,18 @@
 
 I reconstructed this account from the production log, render checks and retained frames. Times are UTC unless noted. The sessions spanned December 12–14, 2026. There was no continuous build timer.
 
+## Production time
+
+I estimate **284 minutes** across three sessions. The transcript establishes the order of the revisions. I used the creation times of the first saved concept image and the two revision directories for starts, and the final write time of each delivery checksum file for ends.
+
+| Session | Start UTC | End UTC | Duration |
+| --- | --- | --- | --- |
+| First concept through v02 | Dec 12 14:17:36 | Dec 12 18:03:02 | 3 h 45 m 26 s |
+| ASTRA revision, v03 | Dec 14 02:11:59 | Dec 14 02:27:11 | 15 m 12 s |
+| The Loose Tick, v04 | Dec 14 15:54:47 | Dec 14 16:38:03 | 43 m 16 s |
+
+The full span was about 50 hours 20 minutes. The manifest sums the three windows, including rendering, review and any short pauses within each. It excludes the two gaps between revisions, the later repository import and download support. The initial conversation and work before the first saved image have no reliable start time. A clean rebuild would have its own duration.
+
 ## December 12 · Finding the scale
 
 I started with a fixed budget of 18 seconds of watch, 12 seconds of crystal, 50 seconds of space and 10 seconds back home. Two studies answered different questions. Could I get the camera under the dial? Could a spiral fill the sky and still feel distant? The twenty-second opening study had bright flashes around the cut points. The thirteen-second horizon study held its ground better once the camera stopped moving.
