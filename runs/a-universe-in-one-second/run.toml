@@ -17,6 +17,7 @@ harness = "Codex (ChatGPT cloud workspace)"
 [run]
 brief = "brief.md"
 human_turns = 9
+wall_clock_minutes = 284
 log = "process/PROGRESS.md"
 snapshots = "process/snapshots"
 
